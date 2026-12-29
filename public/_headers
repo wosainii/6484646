@@ -1,0 +1,36 @@
+# Sent with every file the site serves straight from the build (Workers
+# static assets read this file). The pages the Worker writes itself get the
+# same: worker/security.ts has these word for word and says what each is
+# for, and tests/headers.test.ts fails when the two differ.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-itzkb2i9YEMH1rGjuqTe2eX9l/CnphF4MkvFkHrN0nA=' 'sha256-HaubR+kpEr37jWof7X+eHkZyjwGhiYu9rwZA154AHII='; style-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self'; manifest-src 'self'; worker-src 'self'; child-src 'self'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Permissions-Policy: accelerometer=(), autoplay=(self), bluetooth=(), camera=(), clipboard-read=(), clipboard-write=(self), display-capture=(), fullscreen=(self), geolocation=(self), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), publickey-credentials-create=(self), publickey-credentials-get=(self), screen-wake-lock=(self), serial=(), usb=(), web-share=(self), window-management=(), xr-spatial-tracking=()
+  Referrer-Policy: strict-origin
+  Strict-Transport-Security: max-age=63072000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+
+# The cards of shared links, and the site's icons, are made to be shown in
+# other places. (A header two rules set would come out as both, joined: the
+# first is taken off before it's set again.)
+/og/*
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+/*.png
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+/favicon.ico
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+# The pages that don't pass through the Worker (wrangler.jsonc has the list
+# of those that do): not to be rewritten on the way either. Only for pages:
+# Cloudflare doesn't compress what says no-transform.
+/safer
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/safer/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/structures
+  Cache-Control: public, max-age=0, must-revalidate, no-transform

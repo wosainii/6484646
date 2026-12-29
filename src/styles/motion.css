@@ -1,0 +1,1705 @@
+/* ── Oyama motion system (1.5.2) ──────────────────────────────────────────
+
+   Every animation in the app lives in this file, built from the tokens in
+   oyama-tokens.css. The rules it keeps:
+
+   1. Motion says what changed. A page arrives from the side you went toward,
+      a panel unfolds from the row that opened it, a field is inked when it
+      takes the cursor. Nothing moves to decorate, and nothing loops except a
+      busy mark, the pixel cats, the intro's formulas and an empty journal's
+      line.
+   2. One action, one motion. A tap never sets off a second animation on top
+      of the first, and nothing replays when a page is merely re-rendered.
+   3. Ink, not glow. Emphasis is drawn on as a pen stroke (fields, ticks, the
+      chosen day) and travels the way you read, left to right. The menus (the
+      sidebar and the bottom bar) stay put when you change pages; the only
+      motion the sidebar has is opening while it's pointed at.
+   4. Settle, don't bounce. Whatever moves or changes size (a fold, a sliding
+      mark, a switch, a box whose content changed) goes on --ease-spring: a
+      critically damped spring, off quickly and settling slowly, with no
+      overshoot. Only a rolling number is allowed its small bounce.
+   5. Reduced motion lands everything on its final frame at once, so nothing
+      is lost, only the travel.
+
+   The formulas on the intro's welcome screen move on a canvas, so theirs is
+   in components/FormulaField.tsx: one comes apart into its atoms, and they
+   travel, on the same spring, to where the next is written. It stops with
+   its screen.
+
+   An empty journal has one more, in components/CurveDrift.tsx: a single line
+   going slowly by, until there's a night of the reader's own.
+
+   The search field's line, once inked, lifts into the curve of the result
+   that's marked, the near end first, and grows longer or shorter into the
+   next (components/CurveLine.tsx), on the same spring.
+
+   Durations, shortest first: instant 90ms (a press), quick 150ms (a colour),
+   base 220ms (a change of state), slow 320ms (an unfold), page 380ms, ink
+   560ms (a pen stroke), sweep 900ms (the chart line). */
+
+/* ── keyframes ───────────────────────────────────────────────────────────── */
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes fade-out {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+/* Something that has just been put on the page in place (an inline prompt, a
+   notice): it fades in where it stands. Nothing floats up or down. */
+@keyframes appear {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+/* A stroke being drawn. Paths carry pathLength="1", so one dash of length 1
+   covers any of them, and an offset just past 1 hides it without leaving the
+   round cap's dot behind. */
+@keyframes ink-draw {
+    from {
+        stroke-dashoffset: 1.05;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes busy-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Tabular columns stay in reading order while their glyphs move vertically. */
+.rolling-number {
+    display: inline-block;
+    position: relative;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.rolling-number-places {
+    display: inline-flex;
+    align-items: baseline;
+    padding: 0.16em 0.24em;
+    margin: -0.16em -0.24em;
+}
+
+/* One feather across the reading lets ink spread across digit boundaries.
+   The transparent ends sit outside the text line. */
+.rolling-number-places[data-moving] {
+    mask-image: linear-gradient(transparent, black 0.28em, black calc(100% - 0.28em), transparent);
+}
+
+/* Fade the ink as it travels. Both glyphs share a baseline and their blur
+   can extend beyond the column in every direction. */
+.rolling-digit {
+    display: inline-grid;
+}
+
+.rolling-digit > span {
+    grid-area: 1 / 1;
+}
+
+/* ── pages ───────────────────────────────────────────────────────────────────
+   Moves between views run as view transitions (motion/viewMove.ts), and only
+   the page area takes part: the sidebar and the bottom bar are left out of it
+   and stay exactly where they are.
+
+   push  into a page from the one above it.
+   pop   back up to it.
+   fade  across, between sibling pages, and none, a tab chosen from a menu:
+         the page is simply there (viewMove.ts skips the transition).
+
+   Nothing here goes see-through. Both pages move on the page colour (the
+   page area itself has none: the Christmas tree stands behind it), and
+   neither fades: a cross-fade between two pages lets the background show
+   through halfway and reads as a flash. On a
+   phone the new page slides in over the old one, which drifts back a little,
+   and going back slides the top page away again, the way its own apps do. A
+   wide window doesn't slide a whole page across a desktop: the page that's
+   coming is put down at once a few pixels to the side and settles. */
+
+:root {
+    --move-dir: 1;
+}
+:root[dir="rtl"] {
+    --move-dir: -1;
+}
+
+.main-view {
+    view-transition-name: main-view;
+    /* Its own stacking context: nothing on a page can get behind the
+       Christmas tree, which is drawn before it (App.tsx). */
+    isolation: isolate;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+::view-transition-old(main-view),
+::view-transition-new(main-view) {
+    mix-blend-mode: normal;
+    background: var(--bg);
+}
+
+/* The phone's bottom bar floats over the page area, so on its own it would be
+   part of the root picture, under the page sliding in, and gone for the
+   length of the slide. Captured by itself, it's drawn above the page and
+   stays put. */
+.bottom-nav {
+    view-transition-name: bottom-nav;
+}
+::view-transition-old(bottom-nav),
+::view-transition-new(bottom-nav) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+/* Scrolled out of the way while a page is read (BottomNav's useScrollAway),
+   or held there while a dose is being logged (useNavHeldAway):
+   it eases down past the screen's edge and back, never bounces. Someone
+   moving through it with a keyboard keeps it in view. */
+.bottom-nav {
+    transition:
+        translate var(--duration-slow) var(--ease-out),
+        opacity var(--duration-slow) var(--ease-out);
+}
+.bottom-nav[data-hidden]:not(:focus-within) {
+    translate: 0 calc(100% + 0.25rem + env(safe-area-inset-bottom, 0px));
+    opacity: 0;
+    pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .bottom-nav {
+        transition: opacity var(--duration-base) var(--ease-standard);
+    }
+    .bottom-nav[data-hidden]:not(:focus-within) {
+        translate: none;
+    }
+}
+
+@keyframes slide-in-from-end {
+    from {
+        transform: translateX(calc(100% * var(--move-dir)));
+    }
+}
+@keyframes drift-to-start {
+    to {
+        transform: translateX(calc(-25% * var(--move-dir)));
+    }
+}
+@keyframes slide-out-to-end {
+    to {
+        transform: translateX(calc(100% * var(--move-dir)));
+    }
+}
+@keyframes drift-from-start {
+    from {
+        transform: translateX(calc(-25% * var(--move-dir)));
+    }
+}
+@keyframes settle-from-end {
+    from {
+        transform: translateX(calc(24px * var(--move-dir)));
+    }
+}
+@keyframes settle-from-start {
+    from {
+        transform: translateX(calc(-24px * var(--move-dir)));
+    }
+}
+
+html[data-move="push"]::view-transition-new(main-view) {
+    animation: slide-in-from-end var(--duration-page) var(--ease-page);
+}
+/* The page that leaves stays where it went: let go of at the end of its slide,
+   it was back in its place for a frame before it was taken away. */
+html[data-move="push"]::view-transition-old(main-view) {
+    animation: drift-to-start var(--duration-page) var(--ease-page) both;
+}
+html[data-move="pop"]::view-transition-old(main-view) {
+    z-index: 1;
+    animation: slide-out-to-end var(--duration-page) var(--ease-page) both;
+}
+html[data-move="pop"]::view-transition-new(main-view) {
+    animation: drift-from-start var(--duration-page) var(--ease-page);
+}
+@media (min-width: 768px) {
+    html[data-move]::view-transition-old(main-view) {
+        animation: none;
+        opacity: 0;
+    }
+    html[data-move="push"]::view-transition-new(main-view) {
+        animation: settle-from-end var(--duration-slow) var(--ease-out);
+    }
+    html[data-move="pop"]::view-transition-new(main-view) {
+        animation: settle-from-start var(--duration-slow) var(--ease-out);
+    }
+}
+
+/* Where view transitions aren't available, the page that arrives settles in
+   the same way on its own. */
+.view-in-push {
+    animation: settle-from-end var(--duration-slow) var(--ease-out);
+}
+.view-in-pop {
+    animation: settle-from-start var(--duration-slow) var(--ease-out);
+}
+
+/* Steps inside a page (a wizard's next step, the intro's pages, a tab's
+   panel) come in from the side they're moving toward, on a small scale. */
+@keyframes view-push-in {
+    from {
+        opacity: 0;
+        transform: translateX(calc(24px * var(--move-dir)));
+    }
+}
+@keyframes view-pop-in {
+    from {
+        opacity: 0;
+        transform: translateX(calc(-24px * var(--move-dir)));
+    }
+}
+.view-enter-forward {
+    animation: view-push-in var(--duration-slow) var(--ease-out);
+}
+.view-enter-backward {
+    animation: view-pop-in var(--duration-slow) var(--ease-out);
+}
+
+/* ── ink ─────────────────────────────────────────────────────────────────── */
+
+/* Any stroke that should be drawn on as it appears. */
+.ink-draw path,
+path.ink-draw {
+    stroke-dasharray: 1 2;
+    animation: ink-draw var(--duration-ink) var(--ease-ink) both;
+}
+
+/* Every tick in the app (components/Tick.tsx): beside a chosen option, inside a
+   selected checkbox, in place of Copy once something is copied. The mark fades
+   up, grows from a little under full size, and its stroke is written from the
+   left tip, short leg first, the way a tick is drawn by hand. Turning off, it
+   fades out whole and resets once it can't be seen, so the old tick isn't
+   un-written backwards while the new one is written. */
+.tick-draw {
+    opacity: 0;
+    scale: 0.7;
+    transition:
+        opacity 160ms linear,
+        scale var(--duration-base) var(--ease-out);
+}
+.tick-draw path {
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 1.05;
+    transition: stroke-dashoffset 0s linear 180ms;
+}
+.tick-draw[data-on="true"] {
+    opacity: 1;
+    scale: 1;
+}
+.tick-draw[data-on="true"] path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset var(--duration-base) var(--ease-standard) 60ms;
+}
+
+/* A label giving way to another in the same place (SwapLabel): "Copy as
+   table" fades out as "Copied" fades in where it stood, beside the tick being
+   written, and back again when the moment passes. */
+.swap-label > span {
+    transition: opacity 160ms linear;
+}
+.swap-label > span[data-shown="false"] {
+    opacity: 0;
+    pointer-events: none;
+}
+/* SwapLabel fit (and AddCancelLabel): the cell is as wide as the label shown
+   and slides to the next one's width, each label kept on one line. The one on
+   its way in is cut at the cell's edge while it grows into it, rather than
+   spilling over the icon or button beside it. */
+.swap-label-fit {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: clip;
+    transition: width var(--duration-spring) var(--ease-spring);
+}
+.swap-label-fit > span {
+    white-space: nowrap;
+}
+
+/* Waiting. The mark only shows once a wait has gone on for 300ms, so a quick
+   save never flashes it, then turns slowly. */
+.ink-icon.animate-spin {
+    animation:
+        fade-in 1ms linear 300ms both,
+        busy-turn 1.2s linear infinite;
+}
+
+/* The wait itself (Waiting.tsx): rail ticks that write out the curve of one
+   dose, a quick rise, a peak and a long tail, left to right, hold it, and let
+   it wash away from the same end. Every tick runs the same 2.8s round, each
+   a little after the one before it (its delay is set inline), so the writing
+   and the washing both travel the way you read. A tick at rest is a faint
+   stub (--rest is the stub's share of the tick's full height). */
+@keyframes wait-write {
+    0% {
+        transform: scaleY(var(--rest));
+        opacity: 0.3;
+        animation-timing-function: var(--ease-out);
+    }
+    11%,
+    52% {
+        transform: none;
+        opacity: 1;
+        animation-timing-function: var(--ease-standard);
+    }
+    63%,
+    100% {
+        transform: scaleY(var(--rest));
+        opacity: 0.3;
+    }
+}
+.wait-rail {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+}
+.wait-mark {
+    display: inline-flex;
+}
+.wait-tick {
+    flex: none;
+    width: 1.5px;
+    border-radius: 1px;
+    background: currentColor;
+    transform-origin: bottom;
+    animation: wait-write 2.8s linear infinite both;
+}
+/* Nothing at all for the first 300ms: a quick answer never flashes it. */
+.wait-quiet,
+.wait-mark {
+    animation: fade-in 1ms linear 300ms both;
+}
+
+/* The opening picture (index.html, lib/splash.ts): the site's picture over
+   the same curve, until the first page is drawn under it. It fades in where
+   it stands, after the wait set on it there, and fades away as one. */
+#splash {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    color: var(--text-muted);
+}
+#splash[hidden] {
+    display: none;
+}
+#splash[data-done] {
+    pointer-events: none;
+    animation: fade-out var(--duration-slow) var(--ease-out) both;
+}
+.splash-mark {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+    animation: fade-in var(--duration-base) var(--ease-out) both;
+}
+.splash-mark img {
+    width: 4.5rem;
+    height: 4.5rem;
+    border-radius: 9999px;
+    background: var(--surface-muted);
+}
+.splash-mark .wait-rail {
+    width: 6rem;
+    height: 1.75rem;
+}
+.splash-peak {
+    color: var(--accent-ink);
+}
+
+/* ── in place ───────────────────────────────────────────────────────────── */
+
+/* An inline prompt or notice, put into the page where it was asked for. */
+.m-appear {
+    animation: appear var(--duration-base) var(--ease-out) both;
+}
+
+/* The search field's hint, when the field is emptied with its line still up
+   (components/CurveLine.tsx). On a phone it's written where the curve was, so
+   it comes in as the line lies down. */
+.input-base[data-lifted]::placeholder {
+    animation: fade-in var(--duration-base) var(--ease-out) var(--duration-slow) both;
+}
+
+/* Collapsibles. grid-template-rows 0fr -> 1fr is the one way to animate to
+   intrinsic height without measuring it in JS or hard-coding a max-height that
+   clips longer content. The child must be the sole grid item and carry
+   `overflow: hidden`, which .disclosure-inner provides. */
+.disclosure {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--duration-spring) var(--ease-spring);
+}
+.disclosure[data-open="true"] {
+    grid-template-rows: 1fr;
+}
+/* No opacity here on purpose: a resting `opacity: 0` revealed only by a
+   parent-state selector left content invisible on any path that missed the
+   selector. A collapsed section is already zero-height. */
+.disclosure-inner {
+    overflow: hidden;
+    min-height: 0;
+}
+
+/* A warning's explanation, as it's unfolded (components/DoseAdvisory.tsx). */
+@keyframes advisory-unfold {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+.advisory-unfold {
+    animation: advisory-unfold 300ms var(--ease-standard) 40ms both;
+}
+
+/* Disclosure chevrons. `rotate-180` compiles to the standalone `rotate`
+   property in Tailwind v4, so that is what has to be transitioned. */
+.chev {
+    transition:
+        rotate var(--duration-spring) var(--ease-spring),
+        transform var(--duration-spring) var(--ease-spring);
+}
+
+/* The outline that follows the selected chart range, and the underline that
+   follows the chosen tab. It slides by position and width, so it stretches a
+   little crossing items of different widths and reads as one thing moving. */
+/* The Log's chosen session (Journal.tsx LogPanes): the fill behind it
+   glides to the next one chosen. */
+.log-fill {
+    transition:
+        top var(--duration-spring) var(--ease-spring),
+        height var(--duration-spring) var(--ease-spring);
+}
+.chip-slide {
+    transition:
+        left var(--duration-spring) var(--ease-spring),
+        width var(--duration-spring) var(--ease-spring);
+}
+/* A tab's label in its two weights, one over the other (Tabs.tsx): the
+   semibold fades up on the chosen tab as the underline reaches it. */
+.tab-ink {
+    transition: opacity var(--duration-base) var(--ease-standard);
+}
+
+/* ── the sidebar ─────────────────────────────────────────────────────────────
+   With a mouse, the wide-window sidebar rests as a strip of icons and opens
+   over the page while it's pointed at, or while a key has moved focus into
+   it (a mouse click leaves focus on the button, so plain :focus-within would
+   keep it open after the pointer has left). Closing, the panel narrows while
+   the labels run to an ellipsis and fade, and only once they've faded do
+   they leave the layout: `display` takes part in the transition through
+   allow-discrete, and @starting-style gives the opening fade its first frame.
+   A browser without those two still narrows and widens; its labels simply
+   appear and go at once. Touch screens, with no pointing, keep the sidebar
+   open as it always was. On a touch laptop (a trackpad and a touch screen) a
+   finger's tap would leave the panel "hovered" and open over the page, so
+   while the last input was touch (data-input, utils/inputMode.ts) hover
+   doesn't open it: a tap on an icon goes straight there, and a tap on the
+   app icon at the top opens it (data-open, Sidebar.tsx). */
+@media (hover: hover) and (pointer: fine) {
+    :root:not([data-sim-touch]) .side-nav {
+        --sidebar-width: 5rem;
+    }
+    :root:not([data-sim-touch]) .side-panel {
+        width: var(--sidebar-width);
+        transition: width var(--duration-spring) var(--ease-spring);
+    }
+    :root:not([data-sim-touch]) .side-label {
+        display: none;
+        min-width: 0;
+        opacity: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        transition:
+            opacity var(--duration-base) var(--ease-out),
+            display var(--duration-base) allow-discrete;
+    }
+    :root:not([data-sim-touch]):not([data-input="touch"]) .side-nav:hover .side-panel,
+    :root:not([data-sim-touch]) .side-nav:has(:focus-visible) .side-panel,
+    :root:not([data-sim-touch]) .side-nav[data-open] .side-panel {
+        width: 16.25rem;
+    }
+    :root:not([data-sim-touch]):not([data-input="touch"]) .side-nav:hover .side-label,
+    :root:not([data-sim-touch]) .side-nav:has(:focus-visible) .side-label,
+    :root:not([data-sim-touch]) .side-nav[data-open] .side-label {
+        display: block;
+        opacity: 1;
+    }
+    @starting-style {
+        :root:not([data-sim-touch]):not([data-input="touch"]) .side-nav:hover .side-label,
+        :root:not([data-sim-touch]) .side-nav:has(:focus-visible) .side-label,
+        :root:not([data-sim-touch]) .side-nav[data-open] .side-label {
+            opacity: 0;
+        }
+    }
+}
+
+/* ── controls ───────────────────────────────────────────────────────────── */
+
+/* Ambient: hover, focus and selected states ease instead of snapping, across
+   every interactive surface. Paint properties only, never layout, so it can't
+   cause reflow. In the base layer, so a utility on the element (the bottom
+   bar's `transition-none`) or a button class (index.css) wins over it. */
+@layer base {
+    a,
+    button,
+    summary,
+    label,
+    select,
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    [role="option"] {
+        transition:
+            background-color var(--duration-quick) var(--ease-standard),
+            border-color var(--duration-quick) var(--ease-standard),
+            color var(--duration-quick) var(--ease-standard),
+            box-shadow var(--duration-quick) var(--ease-standard),
+            opacity var(--duration-quick) var(--ease-standard);
+    }
+}
+
+/* Toggle switches. Both translate and transform, since Tailwind v4's
+   `translate-x-*` compiles to the standalone `translate` property. */
+.switch-track {
+    transition: background-color var(--duration-base) var(--ease-standard);
+}
+.switch-knob {
+    transition:
+        translate var(--duration-spring) var(--ease-spring),
+        transform var(--duration-spring) var(--ease-spring);
+}
+
+/* A round checkbox (History's batch select): the fill eases in on the
+   switch's timing while the tick draws on top of it. */
+.check-dot {
+    transition:
+        background-color var(--duration-base) var(--ease-standard),
+        border-color var(--duration-base) var(--ease-standard);
+}
+
+/* A History row just added or edited: its wash comes up as the tick is
+   written beside its time and goes back down as the tick is rubbed out. */
+.row-wash {
+    transition: background-color var(--duration-slow) var(--ease-standard);
+}
+
+/* ── charts ──────────────────────────────────────────────────────────────── */
+
+/* The Overview chart: the line draws on from the left, each dose and lab
+   marker lands as the line reaches it, the grid and band fade up around it. */
+@keyframes chart-sweep {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+@keyframes chart-mark-in {
+    from {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+.chart-sweep {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: chart-sweep var(--duration-sweep) var(--ease-standard) both;
+}
+.chart-appear {
+    animation: fade-in var(--duration-base) var(--ease-standard) both;
+}
+.chart-mark {
+    transform-box: fill-box;
+    transform-origin: center;
+    /* It ends as it would be without it, so it isn't held there: a night's dots would each keep a layer. */
+    animation: chart-mark-in 260ms var(--ease-standard) backwards;
+}
+/* Once per visit: a chart shown again (the Overview come back to) is simply
+   there, as it was left. */
+.chart-still .chart-sweep,
+.chart-still .chart-appear,
+.chart-still .chart-mark {
+    animation: none;
+}
+
+/* The home reading's tick scale (components/LevelRail.tsx). The ticks rise off
+   the baseline left to right, the direction the chart below draws its line,
+   once, when the reading first shows. After that a new reading re-inks the
+   ticks and moves the tall one; nothing slides. */
+@keyframes rail-tick-in {
+    from {
+        transform: scaleY(0);
+    }
+    to {
+        transform: none;
+    }
+}
+.rail-tick {
+    transform-origin: bottom;
+    animation: rail-tick-in 420ms var(--ease-out) both;
+    transition:
+        height var(--duration-base) var(--ease-standard),
+        background-color var(--duration-base) var(--ease-standard);
+}
+/* The wash comes on as pixels do: wiped out from the spine in whole steps,
+   its leading edge notched two pixels deep, and wiped back the same way,
+   quicker. Clipped by a polygon that ends past the row, so at rest it is
+   the plain square strip. */
+.tier-wash {
+    --x: 0%;
+    background: color-mix(in oklab, var(--tier) 14%, transparent);
+    clip-path: polygon(
+        0 0,
+        var(--x) 0,
+        var(--x) 25%,
+        calc(var(--x) - 6px) 25%,
+        calc(var(--x) - 6px) 50%,
+        var(--x) 50%,
+        var(--x) 75%,
+        calc(var(--x) - 6px) 75%,
+        calc(var(--x) - 6px) 100%,
+        0 100%
+    );
+    transition: --x 160ms steps(5, end);
+}
+.tier-wash[data-on] {
+    --x: calc(100% + 6px);
+    transition: --x 300ms steps(10, end);
+}
+@property --x {
+    syntax: '<length-percentage>';
+    inherits: false;
+    initial-value: 0%;
+}
+.rail-shard {
+    animation: fade-in 320ms var(--ease-standard) both;
+    animation-delay: 420ms;
+    transition: opacity var(--duration-base) var(--ease-standard);
+}
+/* With the amount in the broken stretch its shards twitch: a pixel or two
+   out of place and back, in whole steps, each on its own beat. */
+@keyframes shard-twitch {
+    0%,
+    100% {
+        transform: none;
+    }
+    12% {
+        transform: translate(1px, -2px);
+    }
+    24% {
+        transform: none;
+    }
+    55% {
+        transform: translate(-1px, 2px);
+    }
+    67% {
+        transform: translate(0, -1px);
+    }
+    79% {
+        transform: none;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .rail-shard.rail-shard-live,
+    .rail-still .rail-shard.rail-shard-live {
+        animation: shard-twitch 1200ms steps(1, end) infinite;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .tier-wash,
+    .tier-wash[data-on] {
+        transition: none;
+    }
+    .rail-label.rail-flag.rail-hop,
+    .rail-still .rail-label.rail-flag.rail-hop {
+        animation: none;
+    }
+}
+.rail-still .rail-shard {
+    animation: none;
+}
+.rail-still .rail-tick,
+.rail-still .rail-label {
+    animation: none;
+}
+.rail-label {
+    animation: fade-in 320ms var(--ease-standard) both;
+    /* No transition on left or transform: the label follows the reading tick,
+       which is placed fresh each frame when the value glides. Easing it here
+       made it trail behind the tick it names. */
+    transition: color var(--duration-base) var(--ease-standard);
+}
+/* The status flown from the reading's tick goes where the tick goes, in the
+   same frame: the reading moves with its value (a drag, a typed amount, or
+   the intro's glide drawn frame by frame), and a slide of the label's own
+   left it trailing behind, restarted on every frame. Only its colour eases. */
+.rail-label.rail-flag {
+    transition: color var(--duration-base) var(--ease-standard);
+}
+
+/* The calibration plot: each calibrated lab glides from its raw-model twin to
+   where calibration put it; the dotted trail between fades up once landed. */
+.cal-mark {
+    transition: transform 720ms var(--ease-standard);
+}
+.cal-trail {
+    transition: opacity 320ms var(--ease-standard);
+}
+
+/* The intro's progress rings: `r` is animatable, so the current ring grows. */
+.onb-ring {
+    transition:
+        r var(--duration-base) var(--ease-standard),
+        fill var(--duration-base) var(--ease-standard),
+        stroke var(--duration-base) var(--ease-standard);
+}
+
+/* The intro chart (OnboardingCurve) plays three beats: doses land, the curve
+   draws through them, then labs arrive and the curve drops onto them. These
+   rest on their FINAL frame and the keyframe's `from` hides them, so switching
+   motion off leaves the finished beat standing. */
+@keyframes oc-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.4);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@keyframes oc-draw {
+    from {
+        stroke-dashoffset: 1;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+@keyframes oc-ghost-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 0.28;
+    }
+}
+.oc-pop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: oc-pop 300ms var(--ease-standard) both;
+}
+.oc-frame-in {
+    opacity: 1;
+    animation: fade-in 800ms linear 1600ms both;
+}
+.oc-model-draw {
+    stroke-dasharray: 1;
+    animation: oc-draw 2600ms var(--ease-standard) both;
+}
+.oc-model-out {
+    opacity: 0;
+    animation: fade-out 700ms linear 700ms both;
+}
+.oc-ghost-in {
+    opacity: 0.28;
+    animation: oc-ghost-in 700ms linear 700ms both;
+}
+.oc-cal-in {
+    opacity: 1;
+    animation: fade-in 1000ms var(--ease-standard) 800ms both;
+}
+.oc-legend-in {
+    opacity: 1;
+    animation: fade-in 500ms linear 1800ms both;
+}
+
+/* UpdateDoodle: the cat peeks up out of its parcel when a new version arrives
+   and hops out when refresh is tapped. */
+@keyframes ud-peek {
+    from {
+        transform: translateY(9px);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+@keyframes ud-leap {
+    0% {
+        transform: translateY(0);
+    }
+    45% {
+        transform: translateY(-6px);
+    }
+    100% {
+        transform: translateY(-3px);
+    }
+}
+.ud-peek {
+    animation: ud-peek 700ms var(--ease-out) 200ms both;
+}
+.ud-leap {
+    animation: ud-leap 600ms var(--ease-out) both;
+}
+
+/* ── the pixel cats ──────────────────────────────────────────────────────────
+   Steps, not tweens: they move a whole pixel at a time, and only the parts a
+   real cat would move. Periods share no factor, so the cat never does two
+   things on the same beat twice running. */
+@keyframes px-blink {
+    0%,
+    92% {
+        opacity: 0;
+    }
+    92.01%,
+    96% {
+        opacity: 1;
+    }
+    96.01%,
+    100% {
+        opacity: 0;
+    }
+}
+/* Tail: still for most of the loop, then two quick swishes. */
+@keyframes px-tail-rest {
+    0%,
+    68% {
+        opacity: 1;
+    }
+    68.01%,
+    74% {
+        opacity: 0;
+    }
+    74.01%,
+    80% {
+        opacity: 1;
+    }
+    80.01%,
+    86% {
+        opacity: 0;
+    }
+    86.01%,
+    100% {
+        opacity: 1;
+    }
+}
+@keyframes px-tail-flick {
+    0%,
+    68% {
+        opacity: 0;
+    }
+    68.01%,
+    74% {
+        opacity: 1;
+    }
+    74.01%,
+    80% {
+        opacity: 0;
+    }
+    80.01%,
+    86% {
+        opacity: 1;
+    }
+    86.01%,
+    100% {
+        opacity: 0;
+    }
+}
+/* Making biscuits: four alternating beats, then the paws settle again. */
+@keyframes px-paw-rest {
+    0%,
+    58% {
+        opacity: 1;
+    }
+    58.01%,
+    90% {
+        opacity: 0;
+    }
+    90.01%,
+    100% {
+        opacity: 1;
+    }
+}
+@keyframes px-paw-left {
+    0%,
+    58% {
+        opacity: 0;
+    }
+    58.01%,
+    66% {
+        opacity: 1;
+    }
+    66.01%,
+    74% {
+        opacity: 0;
+    }
+    74.01%,
+    82% {
+        opacity: 1;
+    }
+    82.01%,
+    100% {
+        opacity: 0;
+    }
+}
+@keyframes px-paw-right {
+    0%,
+    66% {
+        opacity: 0;
+    }
+    66.01%,
+    74% {
+        opacity: 1;
+    }
+    74.01%,
+    82% {
+        opacity: 0;
+    }
+    82.01%,
+    90% {
+        opacity: 1;
+    }
+    90.01%,
+    100% {
+        opacity: 0;
+    }
+}
+/* The loaf has one paw to push out: a slow two-beat stretch. */
+@keyframes px-paw-still {
+    0%,
+    62% {
+        opacity: 1;
+    }
+    62.01%,
+    78% {
+        opacity: 0;
+    }
+    78.01%,
+    100% {
+        opacity: 1;
+    }
+}
+@keyframes px-paw-stretch {
+    0%,
+    62% {
+        opacity: 0;
+    }
+    62.01%,
+    78% {
+        opacity: 1;
+    }
+    78.01%,
+    100% {
+        opacity: 0;
+    }
+}
+/* Ear flick: mostly at rest, one quick step out and back. */
+@keyframes px-ear-rest {
+    0%,
+    88% {
+        opacity: 1;
+    }
+    88.01%,
+    94% {
+        opacity: 0;
+    }
+    94.01%,
+    100% {
+        opacity: 1;
+    }
+}
+@keyframes px-ear-twitch {
+    0%,
+    88% {
+        opacity: 0;
+    }
+    88.01%,
+    94% {
+        opacity: 1;
+    }
+    94.01%,
+    100% {
+        opacity: 0;
+    }
+}
+/* Grooming: the paw to the face and back, twice a second. */
+@keyframes px-lick-a {
+    0%,
+    49.99% {
+        opacity: 1;
+    }
+    50%,
+    100% {
+        opacity: 0;
+    }
+}
+@keyframes px-lick-b {
+    0%,
+    49.99% {
+        opacity: 0;
+    }
+    50%,
+    100% {
+        opacity: 1;
+    }
+}
+/* Chewing: held down slightly longer than up, so it isn't a metronome. */
+@keyframes px-chew {
+    0%,
+    44% {
+        opacity: 0;
+    }
+    44.01%,
+    100% {
+        opacity: 1;
+    }
+}
+/* The fish a waiting cat is thinking about: two frames a pixel apart. */
+@keyframes px-float-a {
+    0%,
+    53.99% {
+        opacity: 1;
+    }
+    54%,
+    100% {
+        opacity: 0;
+    }
+}
+@keyframes px-float-b {
+    0%,
+    53.99% {
+        opacity: 0;
+    }
+    54%,
+    100% {
+        opacity: 1;
+    }
+}
+/* Sleep marks: a slow swell and fade, with a long gap between. */
+@keyframes px-zzz {
+    0%,
+    6% {
+        opacity: 0;
+    }
+    22%,
+    62% {
+        opacity: 1;
+    }
+    82%,
+    100% {
+        opacity: 0;
+    }
+}
+.px-ear-rest {
+    animation: px-ear-rest 3.4s steps(1) infinite;
+}
+.px-ear-twitch {
+    animation: px-ear-twitch 3.4s steps(1) infinite;
+}
+.px-blink {
+    animation: px-blink 4.8s steps(1) infinite;
+}
+.px-tail-rest {
+    animation: px-tail-rest 5.6s steps(1) infinite;
+}
+.px-tail-flick {
+    animation: px-tail-flick 5.6s steps(1) infinite;
+}
+.px-paw-rest {
+    animation: px-paw-rest 6.4s steps(1) infinite;
+}
+.px-paw-left {
+    animation: px-paw-left 6.4s steps(1) infinite;
+}
+.px-paw-right {
+    animation: px-paw-right 6.4s steps(1) infinite;
+}
+.px-paw-still {
+    animation: px-paw-still 7.1s steps(1) infinite;
+}
+.px-paw-stretch {
+    animation: px-paw-stretch 7.1s steps(1) infinite;
+}
+.px-lick-a {
+    animation: px-lick-a 0.5s steps(1) infinite;
+}
+.px-lick-b {
+    animation: px-lick-b 0.5s steps(1) infinite;
+}
+.px-chew {
+    animation: px-chew 0.62s steps(1) infinite;
+}
+.px-float-a {
+    animation: px-float-a 2.9s steps(1) infinite;
+}
+.px-float-b {
+    animation: px-float-b 2.9s steps(1) infinite;
+}
+.px-zzz {
+    animation: px-zzz 4.6s ease-in-out infinite;
+}
+
+/* Christmas snow in the title bar (PixelSnow). It falls in 2px steps, the
+   grain of the pixels themselves, and fades out before the bar's lower edge.
+   The fall and the fade are measured in pixels, not in the bar's height:
+   title bars are 60 or 80px tall, and a flake should be at the same place
+   and as faint on every page it carries on into. */
+.pixel-snow {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, #000 30px, transparent 60px);
+    mask-image: linear-gradient(to bottom, #000 30px, transparent 60px);
+    /* Kept still while a page slides in or away, like the lights below:
+       the arriving bar's snow is already at the same point in its fall. */
+    view-transition-name: pixel-snow;
+}
+::view-transition-group(pixel-snow),
+::view-transition-old(pixel-snow),
+::view-transition-new(pixel-snow) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+::view-transition-old(pixel-snow) {
+    opacity: 0;
+}
+::view-transition-old(pixel-snow):only-child {
+    opacity: 1;
+    animation: fade-out var(--duration-base) var(--ease-standard) both;
+}
+::view-transition-new(pixel-snow):only-child {
+    animation: fade-in var(--duration-base) var(--ease-standard) both;
+}
+.pixel-flake {
+    position: absolute;
+    top: -6px;
+    fill: var(--pixel-snow);
+    animation: pixel-fall linear infinite;
+    animation-timing-function: steps(33);
+}
+@media (max-width: 639px) {
+    .pixel-flake-wide {
+        display: none;
+    }
+}
+@keyframes pixel-fall {
+    from {
+        transform: translate(0, 0);
+    }
+    50% {
+        transform: translate(var(--drift), 33px);
+    }
+    to {
+        transform: translate(0, 66px);
+    }
+}
+
+/* Christmas lights along the title bar's top edge (PixelLights). Alternate
+   bulbs catch the light in turn, in whole steps. */
+.pixel-lights {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    pointer-events: none;
+    /* Captured on its own, like the bottom bar, so when a page slides in or
+       away the string stays hung where it is instead of riding along with
+       the page. Every title bar hangs it in the same place. */
+    view-transition-name: pixel-lights;
+}
+::view-transition-group(pixel-lights),
+::view-transition-old(pixel-lights),
+::view-transition-new(pixel-lights) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+/* Both pages hang the same string: show the one arriving, whole. */
+::view-transition-old(pixel-lights) {
+    opacity: 0;
+}
+/* Into or out of a page with no title bar: the string just goes or comes. */
+::view-transition-old(pixel-lights):only-child {
+    opacity: 1;
+    animation: fade-out var(--duration-base) var(--ease-standard) both;
+}
+::view-transition-new(pixel-lights):only-child {
+    animation: fade-in var(--duration-base) var(--ease-standard) both;
+}
+.pixel-glint-a {
+    animation: pixel-glint 3.2s steps(1) infinite;
+}
+.pixel-glint-b {
+    animation: pixel-glint 3.2s steps(1) -1.6s infinite;
+}
+@keyframes pixel-glint {
+    0% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0;
+    }
+}
+
+/* The Christmas tree (PixelTree): faint, right in the lower corner, behind the
+   page. On a phone the presents rest on top of the tab bar while it's there.
+
+   It never moves. It isn't in the part that scrolls, nor carried off with a
+   page that slides away, as the lights aren't. And on a phone it hangs from
+   the top of the screen, so many pixels down: standing on the bottom, it went
+   up and down with the browser's own bar, and so with ours. 100svh is the
+   height with that bar out, whether it is or not; a notch's inset, which
+   comes and goes with it, is counted only where there's no such bar. */
+.pixel-tree {
+    --tree: 108px;
+    position: fixed;
+    right: 0;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    opacity: 0.28;
+    pointer-events: none;
+    view-transition-name: pixel-tree;
+}
+@supports (height: 100svh) {
+    .pixel-tree {
+        top: calc(100svh - 74px - var(--tree));
+        bottom: auto;
+    }
+    @media (display-mode: standalone) {
+        .pixel-tree {
+            top: calc(100svh - 74px - var(--tree) - env(safe-area-inset-bottom, 0px));
+        }
+    }
+}
+@media (min-width: 768px) {
+    .pixel-tree {
+        top: auto;
+        bottom: 0;
+    }
+}
+/* While pages slide it's drawn over them, or it would be gone for as long;
+   blended so that the words still look as if they passed in front of it. */
+::view-transition-group(pixel-tree) {
+    z-index: 1;
+    mix-blend-mode: multiply;
+}
+html.dark::view-transition-group(pixel-tree) {
+    mix-blend-mode: screen;
+}
+::view-transition-group(pixel-tree) {
+    animation: none;
+}
+::view-transition-old(pixel-tree),
+::view-transition-new(pixel-tree) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+::view-transition-old(pixel-tree) {
+    opacity: 0;
+}
+/* Into or out of a page without it. */
+::view-transition-old(pixel-tree):only-child {
+    opacity: 1;
+    animation: fade-out var(--duration-base) var(--ease-standard) both;
+}
+::view-transition-new(pixel-tree):only-child {
+    animation: fade-in var(--duration-base) var(--ease-standard) both;
+}
+
+/* The calendar's hover preview (components/JournalCalendar.tsx). It grows a
+   little to size where it stands as it fades in, glides from day to day, and
+   fades out. Both on --ease-spring: a critically damped spring's curve, off
+   quickly and easing a long way in, with no overshoot. */
+@keyframes peek-in {
+    from {
+        opacity: 0;
+        scale: 0.94;
+    }
+    to {
+        opacity: 1;
+        scale: 1;
+    }
+}
+.cal-peek[data-gliding] {
+    transition: transform 520ms var(--ease-spring);
+}
+@keyframes peek-out {
+    to {
+        opacity: 0;
+        scale: 0.97;
+    }
+}
+.cal-peek-card {
+    animation: peek-in 360ms var(--ease-spring) both;
+}
+.cal-peek[data-leaving] .cal-peek-card {
+    animation: peek-out 140ms var(--ease-standard) both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .cal-peek[data-gliding] {
+        transition: none;
+    }
+    .cal-peek-card {
+        animation: none;
+    }
+}
+
+/* The calendar's hover fill (components/JournalCalendar.tsx). One block
+   behind the day pointed at: it fades in on the first day, glides from day
+   to day, and fades out. Once the day's discs have spread, its foot unfolds
+   down over the days below as a shelf naming each disc, as if the block
+   had grown; going to another day, the shelf takes that day's height as
+   it glides. All on --ease-spring, a critically damped spring's curve: off
+   quickly, easing a long way in, with no overshoot. */
+.cal-glide {
+    animation: fade-in 160ms var(--ease-standard) both;
+}
+.cal-glide[data-gliding] {
+    animation: none;
+    transition:
+        transform 460ms var(--ease-spring),
+        width 460ms var(--ease-spring),
+        height 460ms var(--ease-spring);
+}
+.cal-glide[data-leaving] {
+    animation: fade-out 140ms var(--ease-standard) both;
+}
+.cal-glide-top {
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.cal-glide-shelf {
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    clip-path: inset(0 0 0 0);
+    animation: shelf-unfold 520ms var(--ease-spring) 140ms both;
+    transition: height 460ms var(--ease-spring);
+}
+@keyframes shelf-unfold {
+    from {
+        clip-path: inset(0 0 100% 0);
+    }
+}
+.cal-glide-row {
+    animation: fade-in 200ms var(--ease-standard) both;
+    animation-delay: calc(200ms + var(--i) * 30ms);
+}
+.cal-glide[data-gliding] .cal-glide-row {
+    animation-delay: calc(80ms + var(--i) * 20ms);
+}
+@media (prefers-reduced-motion: reduce) {
+    .cal-glide[data-gliding],
+    .cal-glide-shelf {
+        transition: none;
+    }
+    .cal-glide-shelf,
+    .cal-glide-row {
+        animation: none;
+    }
+}
+
+/* A day's discs in the calendar (components/JournalCalendar.tsx): tucked
+   together at rest, spread apart while the day is pointed at, on
+   the spring's curve, from the middle out. */
+.day-disc {
+    translate: var(--rest) 0;
+    transition: translate 520ms var(--ease-spring);
+    transition-delay: 0ms;
+}
+:where(:root:not([data-input="touch"])) [data-day]:hover .day-disc,
+[data-day]:focus-visible .day-disc {
+    translate: var(--spread) 0;
+    transition-delay: var(--wait);
+}
+@media (prefers-reduced-motion: reduce) {
+    .day-disc {
+        transition: none;
+    }
+}
+
+/* ── reduced motion ─────────────────────────────────────────────────────────
+   Everything still lands in the same end state; it just gets there at once.
+   Collapsibles keep grid-template-rows, so they still open and close. */
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
+    .view-in-push,
+    .view-in-pop,
+    .view-enter-forward,
+    .view-enter-backward,
+    .m-appear,
+    .advisory-unfold,
+    .chart-sweep,
+    .chart-appear,
+    .chart-mark,
+    .rail-tick,
+    .rail-label,
+    .ud-peek,
+    .ud-leap,
+    .ink-draw path,
+    path.ink-draw,
+    .oc-pop,
+    .oc-frame-in,
+    .oc-model-draw,
+    .oc-model-out,
+    .oc-ghost-in,
+    .oc-cal-in,
+    .oc-legend-in {
+        animation: none;
+    }
+    .ink-draw path,
+    path.ink-draw {
+        stroke-dasharray: none;
+    }
+    /* A still arc says "waiting" without turning. */
+    .ink-icon.animate-spin {
+        animation: fade-in 1ms linear 300ms both;
+    }
+    /* And the curve stands there, written, without being rewritten. */
+    .wait-tick {
+        animation: none;
+    }
+    #splash[data-done] {
+        animation: none;
+        opacity: 0;
+    }
+    /* Hold a single resting pose instead of flicking between frames. */
+    .pixel-flake {
+        animation: none;
+        transform: translateY(var(--rest));
+    }
+    .pixel-glint-a,
+    .pixel-glint-b {
+        animation: none;
+    }
+    .px-ear-rest,
+    .px-ear-twitch,
+    .px-blink,
+    .px-tail-rest,
+    .px-tail-flick,
+    .px-paw-rest,
+    .px-paw-left,
+    .px-paw-right,
+    .px-paw-still,
+    .px-paw-stretch,
+    .px-lick-a,
+    .px-lick-b,
+    .px-chew,
+    .px-float-a,
+    .px-float-b,
+    .px-zzz {
+        animation: none;
+    }
+    .px-ear-twitch,
+    .px-blink,
+    .px-tail-flick,
+    .px-paw-left,
+    .px-paw-right,
+    .px-paw-stretch,
+    .px-lick-b,
+    .px-chew,
+    .px-float-b {
+        opacity: 0;
+    }
+    a,
+    button,
+    summary,
+    label,
+    select,
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    [role="option"],
+    .switch-track,
+    .switch-knob,
+    .chev,
+    .chip-slide,
+    .log-fill,
+    .icon-pick-slot,
+    .tab-ink,
+    .rail-tick,
+    .rail-label,
+    .cal-mark,
+    .cal-trail,
+    .onb-ring,
+    .tick-draw,
+    .tick-draw path,
+    .tick-draw[data-on="true"] path,
+    .swap-label > span,
+    .swap-label-fit,
+    .check-dot,
+    .row-wash,
+    .disclosure,
+    .side-panel,
+    .side-label {
+        transition: none;
+    }
+}
+
+/* The emergency page's beat (components/FirstAidFigures.tsx): whoever presses
+   goes down with each tick and is up again before the next. */
+@keyframes press-beat {
+  0% {
+    transform: none;
+  }
+  30% {
+    transform: translateY(6px);
+  }
+  85%,
+  100% {
+    transform: none;
+  }
+}
+.press-beat {
+  animation: press-beat 540ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .press-beat {
+    animation: none;
+  }
+}
+
+/* The slow breath on the Now screen (pages/Now.tsx): a ring that opens
+   for four seconds and closes for six. */
+.breath-ring {
+  transform: scale(0.55);
+  transition: transform 6s ease-in-out;
+}
+.breath-ring[data-in="true"] {
+  transform: scale(1);
+  transition-duration: 4s;
+}
+
+/* A date along a chart's bottom that comes into view as its window widens
+   (components/HrtChart.tsx) fades in where it stands. */
+.tl-tick {
+    animation: fade-in var(--duration-base) var(--ease-standard) both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .tl-tick {
+        animation: none;
+    }
+}
+
+/* The Tolerance tab's calendar: another substance picked, each day's square
+   turns to its new colour in place. */
+.cal-cell {
+    transition:
+        background-color 600ms var(--ease-standard),
+        opacity 600ms var(--ease-standard);
+}
+@media (prefers-reduced-motion: reduce) {
+    .cal-cell {
+        transition: none;
+    }
+}
+
+/* Column charts (StackedBars): another span reshapes the chart. Columns
+   ease to their new heights and shares, and narrow away or widen in, on
+   the charts' spring (lib/spring.ts: critically damped, w = 11), written
+   out as a linear() curve; a near ease-out where that isn't understood. */
+.bars-col,
+.bars-part,
+.bars-bar {
+    transition:
+        flex-grow 800ms cubic-bezier(0.25, 0.8, 0.25, 1),
+        height 800ms cubic-bezier(0.25, 0.8, 0.25, 1),
+        opacity 300ms ease-out,
+        transform 300ms ease-out;
+    transition:
+        flex-grow 800ms linear(0, 0.106 6%, 0.301 12%, 0.491 19%, 0.645 25%, 0.76 31%, 0.841 38%, 0.897 44%, 0.934 50%, 0.958 56%, 0.973 62%, 0.983 69%, 0.99 75%, 0.994 81%, 0.996 88%, 0.998 94%, 1),
+        height 800ms linear(0, 0.106 6%, 0.301 12%, 0.491 19%, 0.645 25%, 0.76 31%, 0.841 38%, 0.897 44%, 0.934 50%, 0.958 56%, 0.973 62%, 0.983 69%, 0.99 75%, 0.994 81%, 0.996 88%, 0.998 94%, 1),
+        opacity 300ms ease-out,
+        transform 300ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+    .bars-col,
+    .bars-part,
+    .bars-bar {
+        transition: none;
+    }
+}
+
+/* A substance's dots on the Overview (SpanDots): another span moves them to
+   their new places and sizes on the canvas, and the box to its new height
+   here, all on --ease-spring. */
+.span-dots {
+    position: relative;
+    display: block;
+    transition: padding-bottom var(--duration-spring) var(--ease-spring);
+}
+.span-dots canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .span-dots {
+        transition: none;
+    }
+}
+
+/* Pixel balloons on a birthday (components/PixelBalloons.tsx): each rises
+   once from below the screen past its top, slowing as it goes. */
+.pixel-balloons {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    overflow: hidden;
+}
+.pixel-balloon {
+    position: absolute;
+    display: block;
+    pointer-events: auto;
+    animation-name: pixel-balloon-rise;
+    animation-timing-function: cubic-bezier(.39, .575, .565, 1);
+    animation-fill-mode: both;
+}
+@keyframes pixel-balloon-rise {
+    from { transform: translateY(0); }
+    to { transform: translateY(var(--rise)); }
+}

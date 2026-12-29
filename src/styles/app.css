@@ -1,0 +1,2310 @@
+/* Colour is hrt.mahiro.uk's own (oyama-tokens.css): the terracotta accent,
+   unchanged. These are only the few values the substance pages add on top. */
+:root {
+  /* How strong a dose is, on Oyama's clay ramp: the light end pale, the
+     common band in the accent (as Oyama's level rail marks its target band),
+     strong a deep clay, and heavy in the danger colour. */
+  --band-below: var(--neutral-100);
+  --band-light: var(--clay-200);
+  --band-common: var(--clay-400);
+  --band-strong: var(--clay-700);
+  --band-heavy: var(--danger);
+  --band-ink-light: var(--clay-500);
+  --band-ink-common: var(--accent-ink);
+  --band-ink-strong: var(--clay-800);
+  --band-ink-heavy: var(--danger);
+  /* The dial's day and night. */
+  --dial-day: var(--neutral-50);
+  --dial-night: var(--neutral-200);
+  /* PAGE_COLUMN's side padding, for things that run edge to edge. */
+  --gutter: 1.5rem;
+}
+@media (min-width: 768px) {
+  :root {
+    --gutter: 2rem;
+  }
+}
+.dark {
+  --band-below: var(--neutral-800);
+  --band-light: var(--clay-800);
+  --band-common: var(--clay-500);
+  --band-strong: var(--clay-300);
+  --band-heavy: var(--danger);
+  --band-ink-light: var(--clay-600);
+  --band-ink-common: var(--accent-ink);
+  --band-ink-strong: var(--clay-200);
+  --band-ink-heavy: var(--danger);
+  --dial-day: var(--neutral-800);
+  --dial-night: var(--neutral-1000);
+}
+.footnote {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+/* Where a quote is from: a link that reads as one, as .link-button does. */
+.footnote a {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}
+:where(:root:not([data-input='touch'])) .footnote a:hover {
+  text-decoration-color: currentColor;
+}
+
+.fact-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding-block: 12px;
+}
+.fact-row > :first-child {
+  color: var(--text-muted);
+  flex: none;
+  max-width: 48%;
+}
+.fact-row > :last-child {
+  text-align: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.fact-sub {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+/* ── molecules: skeletal formulas in one ink ── */
+.molecule {
+  flex: none;
+  display: grid;
+  /* One cell exactly the box's size, so a tall drawing (LSD) is scaled down
+     to fit it instead of the row growing to the drawing's height. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  color: var(--illustration-line);
+}
+.molecule-xs {
+  width: 22px;
+  height: 22px;
+}
+.molecule-sm {
+  width: 40px;
+  height: 40px;
+}
+.molecule-lg {
+  width: 112px;
+  height: 112px;
+}
+.molecule-ink,
+.molecule-ink svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* However small the drawing, a bond stays a visible line. */
+.molecule-ink :is(line, path, circle, polygon) {
+  vector-effect: non-scaling-stroke;
+}
+.molecule-xs .molecule-ink line {
+  stroke-width: 1px;
+}
+.molecule-sm .molecule-ink line {
+  stroke-width: 1.2px;
+}
+.molecule-lg .molecule-ink line {
+  stroke-width: 1.5px;
+}
+/* The labels keep the size the drawer laid them out for (set on each one,
+   Molecule.tsx) and its regular weight, so they sit in the gaps left for them. */
+.molecule-ink text {
+  font-family: var(--font-sans);
+}
+.warning-line {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  color: var(--warning);
+  background: color-mix(in oklch, var(--warning) 10%, var(--bg));
+}
+
+/* the timeline */
+.dial {
+  position: relative;
+  width: min(100%, 288px);
+  margin: 0 auto 8px;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.dial-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: none;
+  cursor: grab;
+}
+.dial[data-dragging] .dial-svg {
+  cursor: grabbing;
+}
+.dial-day,
+.dial-night,
+.dial-effect,
+.dial-peak,
+.dial-after {
+  fill: none;
+}
+.dial-day {
+  stroke: var(--dial-day);
+}
+.dial-night {
+  stroke: var(--dial-night);
+}
+.dial-tick {
+  stroke: var(--text-disabled);
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+.dial-hour {
+  fill: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.dial-effect {
+  stroke: var(--chart-line);
+  stroke-linecap: round;
+  opacity: 0.38;
+}
+.dial-peak {
+  stroke: var(--chart-line);
+  stroke-linecap: round;
+}
+.dial-after {
+  stroke: var(--chart-line);
+  stroke-linecap: round;
+  stroke-dasharray: 0.5 7;
+  opacity: 0.7;
+}
+.dial-knob {
+  outline: none;
+  cursor: grab;
+}
+.dial-knob-hit {
+  fill: transparent;
+}
+.dial-knob-face {
+  fill: var(--bg);
+  stroke: var(--text);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--duration-quick) var(--ease-out);
+}
+.dial-knob-dot {
+  fill: var(--text);
+}
+.dial[data-dragging] .dial-knob-face {
+  transform: scale(1.15);
+}
+.dial-knob:focus-visible .dial-knob-face {
+  stroke: var(--focus-ring);
+  stroke-width: 3;
+}
+.dial-centre {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.dial-label {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.dial-time {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+}
+.dial-now {
+  pointer-events: auto;
+}
+
+/* The timeline, in the hues of hrt's hormone chart. */
+.tl-grid {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+}
+/* The chart's own corner control (full screen): a small label in the axis
+   grey, like the clock times under the chart, at the end of its first line. */
+.chart-corner-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding-inline: 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--chart-axis);
+  background: var(--bg);
+  transition: color 0.15s, background-color 0.15s;
+}
+.chart-corner-btn:hover,
+.chart-corner-btn:focus-visible {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+@media (any-pointer: coarse) {
+  .chart-corner-btn.tap-target::after {
+    inset-inline: -4px;
+  }
+}
+.tl-axis {
+  fill: var(--chart-axis);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+/* Where a new day begins among them. */
+.tl-day {
+  fill: var(--text);
+  font-weight: 500;
+}
+/* What a session's chart is slid along by (components/SessionChart.tsx): it
+   says "now" and rests there, and while it's moved it says the time it's at.
+   Let go, it goes back. Words between two small arrows, with nothing behind
+   them: a filled or an outlined pill here was too much. */
+.chart-handle {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 22px;
+  border-radius: 6px;
+  transform: translateX(-50%);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Only let go does it glide. When the hours themselves change, as a night's
+   times come in or a dose is added, it's simply where now is: gliding there
+   it ran over every hour on the way. */
+.chart-handle[data-back] {
+  transition: left var(--duration-slow) var(--ease-standard);
+}
+.chart-handle > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.chart-handle[data-moving] {
+  cursor: grabbing;
+}
+/* The wait for the next check-in, to whoever watches over a night
+   (components/WaitLine.tsx): what's gone of it a hairline, what's left whole. */
+.wait-line {
+  position: relative;
+  height: 4px;
+}
+.wait-line::before {
+  content: "";
+  position: absolute;
+  inset: 1.5px 0;
+  background: var(--border-strong);
+}
+.wait-line > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  border-radius: 2px;
+  background: var(--text);
+  transition:
+    width var(--duration-ink) var(--ease-standard),
+    background-color var(--duration-base) var(--ease-standard);
+}
+.wait-line[data-state='quiet'] > span {
+  border-radius: 0;
+  background: repeating-linear-gradient(90deg, var(--text) 0 7px, var(--bg) 7px 12px);
+}
+.wait-line[data-state='missed'] > span {
+  background: var(--danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wait-line > span {
+    transition: none;
+  }
+}
+/* The names over it, in their curves' colours. One that's tapped picks its
+   curve out: it's drawn heavier over its wash, and the others go faint until
+   it's tapped again, the curves out of focus too (SessionChart, Part). */
+.chart-name {
+  display: flex;
+  max-width: 100%;
+  min-height: 1.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  text-align: start;
+  color: var(--text);
+  transition: opacity var(--duration-quick) var(--ease-standard);
+}
+@media (any-pointer: coarse) {
+  .chart-name {
+    min-height: 2.125rem;
+  }
+}
+.chart-name[data-dim] {
+  opacity: 0.45;
+}
+:where(:root:not([data-input='touch'])) .chart-name:hover > :first-child {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.curve-part {
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+/* Out of focus a line is spread thin: this much of it looks like a third of that. */
+.curve-part[data-dim] {
+  opacity: 0.42;
+}
+.curve-wash {
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+.curve-ink {
+  transition: stroke-width var(--duration-base) var(--ease-standard);
+}
+.curve-part[data-lit] .curve-ink {
+  stroke-width: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-name,
+  .curve-part,
+  .curve-wash,
+  .curve-ink {
+    transition: none;
+  }
+}
+/* A load's name wears its own line, broken as it is on the chart. */
+.load-name {
+  text-decoration: underline dashed 1.5px;
+  text-underline-offset: 4px;
+}
+.load-name[data-kind='stimulant'] {
+  text-decoration: underline dotted 2px;
+}
+/* A sentence or two set by themselves: Chinese is broken only where it
+   pauses, after a comma or a full stop, and never inside a word, unless a
+   clause is longer than the line. */
+.phrases {
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* Points one under another: a hairline between them, and no mark before any. */
+.points > li {
+  padding-block: 0.625rem;
+}
+.points > li + li {
+  border-top: var(--hairline) solid var(--border);
+}
+/* While the lines are read aloud, the ones not being read stand back. */
+.points > li {
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+.points > li[data-waits] {
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-handle[data-back],
+  .points > li {
+    transition: none;
+  }
+}
+
+/* ── in an emergency (pages/Emergency.tsx) ── */
+/* The number to call: the largest thing on the page. */
+.emergency-call.btn-danger {
+  height: 4.5rem;
+  gap: 0.75rem;
+  font-size: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.emergency-call-bar {
+  animation: fade-in var(--duration-base) var(--ease-standard) both;
+}
+/* What a sign leads to: clear of the page's bar, and washed for a moment to
+   show that it's the one. */
+.emergency-landing {
+  position: relative;
+  isolation: isolate;
+  /* The scroller keeps 7.75rem clear at its top (.scroll-pb-nav); this bar is lower. */
+  scroll-margin-top: calc(var(--page-bar-h, 4.5rem) - 6.75rem);
+}
+.emergency-landing[data-here]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.75rem;
+  border-radius: var(--radius-lg);
+  background: var(--accent-subtle);
+  animation: landed 2.2s var(--ease-standard) both;
+}
+@keyframes landed {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* The dose just logged, or moved to another time: its row is washed the same
+   way, as far out as the fill a row has under the pointer (lib/scroll.ts,
+   goToDose). With less motion it's washed, and then it isn't. */
+[data-dose][data-lit] {
+  position: relative;
+  isolation: isolate;
+}
+[data-dose][data-lit]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+  animation: landed 2.2s var(--ease-standard) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-dose][data-lit]::after {
+    animation: none;
+  }
+}
+/* The first-aid drawings (components/FirstAidFigures.tsx): what a step moves
+   is a shade deeper than the rest of the body. */
+.first-aid-figure {
+  --figure-moved: var(--illustration-deep);
+  height: auto;
+}
+.dark .first-aid-figure {
+  --figure-moved: var(--clay-700);
+}
+.tl-peak {
+  fill: var(--chart-line);
+  opacity: 0.06;
+}
+.tl-peak-edge {
+  stroke: var(--chart-axis);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.6;
+}
+.tl-peak-label {
+  fill: var(--chart-axis);
+  font-size: 12px;
+}
+.tl-line {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The time it may still be going on, after the line has come down. */
+.tl-late {
+  fill: var(--chart-line);
+  fill-opacity: 0.08;
+}
+.tl-tail {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+.tl-dose {
+  fill: var(--chart-dot);
+  stroke: var(--chart-line);
+  stroke-width: 2;
+}
+.tl-now {
+  stroke: var(--text);
+  stroke-width: 1;
+  stroke-dasharray: 1 3;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+.tl-now-dot {
+  fill: var(--chart-line);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.timeline-facts {
+  margin-top: 12px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color var(--duration-quick) var(--ease-standard);
+  --c: var(--text-muted);
+  color: var(--c);
+  background: color-mix(in oklch, var(--c) 9%, transparent);
+}
+/* A chip that's a choice: the chosen one in the accent on its wash; the
+   others outlined, coming up to full ink under the pointer. */
+.chip-on {
+  --c: var(--accent-ink);
+}
+button.chip-static:hover {
+  --c: var(--text);
+}
+.chip-static {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--c) 25%, transparent);
+}
+/* A look picked from one hand-drawn icon (components/IconPick.tsx): the
+   others open out beside it on the spring and fold away once one is picked. */
+.icon-pick-slot {
+  display: inline-grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns var(--duration-spring) var(--ease-spring);
+}
+.icon-pick-slot[data-shown='true'] {
+  grid-template-columns: 1fr;
+}
+.icon-pick-slot > span {
+  min-width: 0;
+  overflow: hidden;
+}
+.icon-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  color: var(--text-muted);
+  transition:
+    color var(--duration-quick) var(--ease-standard),
+    background-color var(--duration-quick) var(--ease-standard);
+}
+.icon-pick-btn:hover {
+  color: var(--text);
+}
+.icon-pick-btn[data-on='true'] {
+  color: var(--accent-ink);
+  background: color-mix(in oklch, var(--accent-ink) 9%, transparent);
+}
+.chip-danger {
+  --c: var(--danger);
+}
+.chip-warning {
+  --c: var(--warning);
+}
+.chip-info {
+  --c: var(--status-info);
+}
+.chip-positive {
+  --c: var(--status-positive);
+}
+.tone-danger {
+  color: var(--danger);
+}
+.tone-warning {
+  color: var(--warning);
+}
+.tone-info {
+  color: var(--status-info);
+}
+.tone-positive {
+  color: var(--status-positive);
+}
+.tone-neutral {
+  color: var(--text-muted);
+}
+.facts .fact-row dd {
+  max-width: 60%;
+}
+.effect-list {
+  columns: 2 12rem;
+  column-gap: 24px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.effect-list li {
+  break-inside: avoid;
+  padding: 4px 0;
+}
+.cites-head {
+  margin: 20px 0 8px;
+}
+.cites {
+  list-style: decimal;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.verdict {
+  margin-top: 24px;
+}
+
+.verdict-says {
+  margin: 6px auto 0;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--text-muted);
+  max-width: 30rem;
+  text-wrap: pretty;
+}
+/* What one pair does, under its name: read as body text, a step quieter
+   than the name and its answer. */
+.pair-says {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+.verdict-foot {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: var(--hairline) solid var(--border);
+}
+/* Ink: a drawing writes itself on, stroke by stroke, then its wash fills in. */
+.ink-draw path {
+  stroke-dasharray: 1;
+  animation: sweep var(--duration-ink) var(--ease-ink) both;
+}
+.ink-draw path:nth-child(n + 5) {
+  animation-delay: 80ms;
+}
+.ink-draw path:nth-child(n + 7) {
+  animation-delay: 160ms;
+}
+.ink-draw path:nth-child(n + 9) {
+  animation-delay: 300ms;
+}
+.ink-draw path:last-child {
+  animation-delay: 380ms;
+}
+.ink-draw path[fill-opacity] {
+  animation: wash-in var(--duration-slow) var(--ease-out) 420ms both;
+}
+@keyframes wash-in {
+  from {
+    fill-opacity: 0;
+  }
+}
+
+/* ── kind ──────────────────────────────────────────────────────────────── */
+
+.letters {
+  position: sticky;
+  top: var(--header-h, 64px);
+  z-index: 5;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 20px calc(-1 * var(--gutter)) 0;
+  padding: 8px var(--gutter);
+  background: var(--bg);
+}
+.letters::-webkit-scrollbar,
+.segmented::-webkit-scrollbar {
+  display: none;
+}
+.letters a {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .letters a:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+}
+
+/* ── the odometer ──────────────────────────────────────────────────────── */
+
+.odo {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.odo-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.odo-group {
+  display: inline-flex;
+  align-items: baseline;
+}
+/* One place: a window onto its reel, one digit wide (1ch: every figure is
+   that wide, set tabular) and one line tall where it sits in the text, but
+   reaching past that on every side (negative margins take the extra back)
+   and fading out in an ellipse. A digit at rest sits well inside the clear
+   middle; one rolling past, blurred, thins away into a soft round edge
+   rather than a box. The pads match PAD_X and PAD_Y in Odometer.tsx, which
+   opens and folds a leading place by its width, frame by frame. */
+.odo-slot {
+  position: relative;
+  display: inline-block;
+  width: calc(1ch + 0.44em);
+  height: 1.84em;
+  margin: -0.42em -0.22em;
+  line-height: 1.84em;
+  overflow: hidden;
+  -webkit-mask-image: radial-gradient(50% 50% at 50% 50%, #000 62%, rgb(0 0 0 / 0.55) 80%, transparent 100%);
+  mask-image: radial-gradient(50% 50% at 50% 50%, #000 62%, rgb(0 0 0 / 0.55) 80%, transparent 100%);
+}
+/* A layer of its own only while it rolls (Odometer.tsx, and RollText.tsx for
+   the line): kept at rest, a session with many doses had hundreds of them,
+   every digit of every row, and the page stuttered with each more. */
+.odo-reel {
+  display: flex;
+  flex-direction: column;
+}
+.odo-digit {
+  display: block;
+  height: 1.84em;
+  line-height: 1.84em;
+  text-align: center;
+}
+/* RollText: a line that rolls like the odometer's digits. The window
+   reaches 0.6em past the line top and bottom (taken back by margins) and
+   fades there, so a line rolling out thins away instead of being cut. The
+   outgoing line sits in the same grid cell as the new one. */
+.roll {
+  display: inline-flex;
+}
+.roll-window {
+  display: inline-grid;
+  box-sizing: content-box;
+  margin: -0.6em 0;
+  padding: 0.6em 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 0.6em, #000 calc(100% - 0.6em), transparent);
+  mask-image: linear-gradient(transparent, #000 0.6em, #000 calc(100% - 0.6em), transparent);
+}
+.roll-line {
+  grid-area: 1 / 1;
+  justify-self: start;
+  white-space: nowrap;
+}
+.odo-point {
+  width: 0.28em;
+  text-align: center;
+}
+@keyframes sweep {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+.chart-sweep {
+  animation: sweep var(--duration-sweep) var(--ease-ink) both;
+}
+/* ── small things the pages above lean on ── */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
+/* The letter index on a kind's page sticks under the page header. */
+.letters {
+  top: 4.75rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-sweep,
+  .ink-draw path,
+  .roll-in,
+  .roll-out {
+    animation: none !important;
+  }
+}
+
+/* A chip's molecule sits close in, a little into the chip's own padding. */
+.chip {
+  gap: 4px;
+}
+.chip .molecule {
+  margin-inline-start: -4px;
+}
+
+/* An empty journal's line (components/CurveDrift.tsx): it comes from nowhere
+   at one side and goes nowhere at the other. */
+.curve-drift {
+  display: block;
+  width: min(100%, 26rem);
+  height: 7.5rem;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 24%, #000 76%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 24%, #000 76%, transparent);
+}
+
+/* The search field's line while it's a curve (components/CurveLine.tsx), as
+   thick and as dark as the ink stroke it takes over from (--ink-run). */
+.curve-line {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  width: 100%;
+  height: 28px;
+  pointer-events: none;
+}
+[dir='rtl'] .curve-line {
+  transform: scaleX(-1);
+}
+.curve-line path {
+  fill: none;
+  stroke: var(--ink-run-color);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+/* Its words once more, unseen, to find where they end. Never wider than the
+   field, so that a long one can't widen the page. The size it's given already
+   has in it the text size chosen in an iPhone's Safari, which isn't to be
+   applied a second time. */
+.curve-words {
+  position: absolute;
+  max-width: 100%;
+  overflow: hidden;
+  visibility: hidden;
+  -webkit-text-size-adjust: 100%;
+  white-space: pre;
+}
+
+/* ── the intro (pages/Onboarding.tsx) ─────────────────────────────────── */
+
+@keyframes ob-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ob-pop {
+  animation: ob-pop 520ms cubic-bezier(0.22, 0.9, 0.24, 1) both;
+}
+/* A screen's words fade in one after another as it comes in, in place; its
+   stage settles from a little smaller. */
+.ob-screen .ob-rise {
+  opacity: 0;
+  transition: opacity 420ms ease;
+  transition-delay: calc(140ms + var(--i, 0) * 70ms);
+}
+.ob-screen[data-active='true'] .ob-rise {
+  opacity: 1;
+}
+.ob-screen .ob-stage {
+  transform: scale(0.95);
+  opacity: 0.55;
+  transition:
+    transform 640ms cubic-bezier(0.22, 0.9, 0.24, 1),
+    opacity 420ms ease;
+}
+.ob-screen[data-active='true'] .ob-stage {
+  transform: none;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ob-pop {
+    animation: none;
+  }
+  .ob-screen .ob-rise,
+  .ob-screen .ob-stage {
+    transition: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The intro's demos change state by crossfading in place: the old blurs and
+   fades as the new sharpens, both easing out (Onboarding.tsx). */
+@keyframes ob-leave {
+  from {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: none;
+    filter: blur(3px);
+  }
+}
+@keyframes ob-enter {
+  from {
+    opacity: 0;
+    transform: none;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+.ob-leave {
+  pointer-events: none;
+  animation: ob-leave 560ms cubic-bezier(0.4, 0, 0.6, 1) var(--delay, 0ms) both;
+}
+.ob-enter {
+  animation: ob-enter 820ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--delay, 0ms) + 140ms) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ob-leave {
+    display: none;
+  }
+  .ob-enter {
+    animation: none;
+  }
+}
+
+/* The journal screen moves from one night to the next (JournalStage in
+   Onboarding.tsx). The baseline never moves. What's drawn on it, and the
+   line underneath, fade out in place. Then the next night is drawn on: its
+   clock times fade up as its curves are inked, and its line settles in. The
+   fade-out sits on wrappers that have no animation of their own, because an
+   animation that has finished still holds its final opacity and would win
+   over it. */
+.ob-night .session-drawing,
+.ob-night .ob-night-fade {
+  transition: none;
+}
+.ob-night[data-fading] .session-drawing,
+.ob-night[data-fading] .ob-night-fade {
+  opacity: 0;
+  transition: opacity 260ms var(--ease-standard);
+}
+.ob-night .session-drawing > .tl-axis {
+  animation: fade-in var(--duration-slow) var(--ease-standard) both;
+}
+.ob-night-in {
+  animation: appear var(--duration-slow) var(--ease-standard) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ob-night .session-drawing > .tl-axis,
+  .ob-night-in {
+    animation: none;
+  }
+  .ob-night[data-fading] .session-drawing,
+  .ob-night[data-fading] .ob-night-fade {
+    transition: none;
+  }
+}
+
+/* What a chart reads under the cursor (SessionChart, Timeline, the stats bars). */
+.chart-readout {
+  z-index: 2;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  border: var(--hairline) solid var(--border);
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Estradiol, the good stuff (lib/eggs.ts, components/HrtEgg.tsx). */
+.trans-egg {
+  display: block;
+}
+/* The curve: no box round it, and nothing round about it. */
+.trans-curve {
+  position: relative;
+  display: block;
+  height: 48px;
+  margin: 0.375rem 0 0.5rem;
+}
+.trans-curve > svg {
+  display: block;
+  /* It stops where the cat is, so no dose is hidden under it. */
+  width: calc(100% - 40px);
+  height: 100%;
+  overflow: visible;
+}
+.trans-curve polyline {
+  fill: none;
+  stroke-width: 2.5px;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+}
+.trans-curve .trans-curve-under {
+  stroke: var(--border);
+  stroke-width: 4.5px;
+}
+/* The cat, asleep where the last dose tails off. */
+.trans-curve-cat {
+  position: absolute;
+  right: 0;
+  bottom: 15px;
+  line-height: 0;
+}
+.trans-egg-link {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text);
+}
+:where(:root:not([data-input='touch'])) .trans-egg:hover .trans-egg-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* A hormone's structure, drawn in the flag's colours, slowly. */
+.trans-ink .molecule-ink :is(line, path, polygon, circle) {
+  stroke: currentColor !important;
+}
+.trans-ink .molecule-ink text {
+  fill: currentColor !important;
+}
+.trans-ink {
+  cursor: pointer;
+  animation: trans-ink 7s ease-in-out infinite;
+}
+@keyframes trans-ink {
+  0%,
+  100% {
+    color: #3fb6e8;
+  }
+  50% {
+    color: #e88aa0;
+  }
+}
+.trans-text {
+  color: #d16d8a;
+}
+.sparkle-host {
+  position: fixed;
+  z-index: 80;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.sparkle-bit,
+.sparkle-heart {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: sparkle-fly 1200ms cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+.sparkle-bit {
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 2px;
+  background: var(--c);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--text) 12%, transparent);
+}
+.sparkle-heart {
+  margin: -8px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--c);
+  text-shadow: 0 0 1px color-mix(in oklab, var(--text) 30%, transparent);
+}
+/* The lollipop on 寻寻's page (components/Lollipop.tsx) gives a little hop at each tap. */
+.lollipop-pop {
+  display: block;
+  animation: lollipop-pop 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes lollipop-pop {
+  0% {
+    transform: scale(0.7) rotate(-18deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lollipop-pop {
+    animation: none;
+  }
+}
+@keyframes sparkle-fly {
+  0% {
+    transform: translate(0, 0) scale(0.3) rotate(0deg);
+    opacity: 1;
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), calc(var(--dy) + 70px)) scale(1) rotate(var(--r));
+    opacity: 0;
+  }
+}
+.trans-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  z-index: 80;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 0.875rem;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transform: translateX(-50%);
+  animation: trans-toast 2800ms var(--ease-standard) both;
+}
+@media (min-width: 768px) {
+  .trans-toast {
+    bottom: 2rem;
+  }
+}
+@keyframes trans-toast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+  10%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trans-ink {
+    animation: none;
+    color: #e88aa0;
+  }
+}
+/* The check-in a search for a poison finds: plain rows, a line between them,
+   the number on the right. */
+.care-lines > li + li {
+  border-top: 1px solid var(--border);
+}
+.care-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.625rem 0;
+}
+.care-number {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+:where(:root:not([data-input='touch'])) .care-line:hover .care-number {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* The N55 note: a plain list under the search. */
+.n55-list {
+  list-style: disc;
+  padding-inline-start: 1.25rem;
+}
+.n55-list > li + li {
+  margin-top: 0.375rem;
+}
+
+/* The phone's tab bar draws its doodles in the label's ink, grey, or the
+   terracotta accent for the current tab, with no wash: the tab's state is
+   that one colour and nothing else. The
+   colour eases on the button alone and the icon inherits it frame by frame,
+   so the two can't drift apart. Pressed, the icon sinks a little. */
+.nav-tab {
+  transition: color var(--duration-base) var(--ease-standard);
+}
+.nav-tab svg {
+  color: inherit;
+}
+.nav-ico {
+  transition: scale var(--duration-quick) var(--ease-out);
+}
+.nav-tab:active .nav-ico {
+  scale: 0.9;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-ico {
+    transition: none;
+  }
+  .nav-tab:active .nav-ico {
+    scale: none;
+  }
+}
+.nav-tab svg [class*="fill-"] {
+  fill: none;
+}
+/* The mark on anything an AI wrote (pages/Substance.tsx), ahead of the
+   line that says so. */
+/* Where a line is from (components/Cite.tsx): a small label, then each
+   source, set apart by the space between them. */
+.cite {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.cite-label {
+  font-size: 11px;
+  font-weight: 500;
+  margin-inline-end: -4px;
+}
+.cite-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 24px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-decoration: none;
+  flex-wrap: wrap;
+}
+/* A source's name with its page and arrow: never broken inside a word
+   (PubCh/em), and moved down whole when the line is full. */
+.cite-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+a.cite-pill {
+  color: var(--text);
+}
+/* A source with a page is underlined as the link it is, the line faint
+   until it's pointed at. */
+a.cite-pill .cite-name > span:not(.cite-page) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklch, currentColor 35%, transparent);
+  transition: text-decoration-color var(--duration-quick) var(--ease-standard);
+}
+:where(:root:not([data-input='touch'])) a.cite-pill:hover .cite-name > span:not(.cite-page) {
+  text-decoration-color: currentColor;
+}
+.cite-what {
+  font-weight: 400;
+  color: var(--text-muted);
+  padding-inline-end: 2px;
+}
+.cite-page {
+  font-weight: 400;
+  color: var(--text-muted);
+  margin-inline-start: 3px;
+}
+.cite-arrow {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+/* What an AI wrote: the same small card everywhere, tinted as the AI tag is. */
+.cite-ai {
+  margin-top: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--text-muted);
+  background: color-mix(in oklch, var(--status-info) 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--status-info) 18%, transparent);
+}
+.cite-ai .ai-tag {
+  flex-shrink: 0;
+  margin-top: 0.5px;
+}
+.ai-tag {
+  display: inline-block;
+  margin-inline-end: 6px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: 1px;
+  color: var(--status-info);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--status-info) 35%, transparent);
+}
+
+/* A song on a substance's page (SongCard.tsx): a drawn picture, 16:9 as
+   a video's is, with a play button on it and its line under it. */
+.song-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: var(--hairline) solid var(--border);
+  transition: transform 180ms ease;
+}
+.song-card:active .song-art {
+  transform: scale(0.985);
+}
+.song-play {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.375rem;
+  display: block;
+  color: #fff;
+  /* No disc behind it: a soft shadow keeps it on a light picture. */
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45)) drop-shadow(0 2px 10px rgb(0 0 0 / 0.3));
+  transition: transform 180ms ease;
+}
+.song-play svg {
+  display: block;
+}
+:where(:root:not([data-input='touch'])) .song-card:hover .song-play {
+  transform: scale(1.1);
+}
+.song-cat {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.25rem;
+}
+
+/* ── structure page (components/StructureViewer.tsx) ──
+   The molecule on the page's own paper. Its atoms in the page's warm
+   colours: carbon the illustration's clay, hydrogen the paper, and the rest
+   as quiet as a chemist's colours can be while each still reads as itself. */
+.structure-stage {
+  --stage-shadow: rgba(60, 40, 30, 0.1);
+  --el-c: oklch(70% 0.095 42);
+  --el-h: oklch(97.5% 0.006 80);
+  --el-o: oklch(62% 0.16 22);
+  --el-n: oklch(60% 0.1 252);
+  --el-s: oklch(85% 0.12 92);
+  --el-p: oklch(75% 0.13 62);
+  --el-f: oklch(82% 0.09 150);
+  --el-cl: oklch(70% 0.11 150);
+  --el-br: oklch(52% 0.09 35);
+  --el-i: oklch(52% 0.12 305);
+  --el-x: var(--neutral-400);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: min(64dvh, 560px);
+  margin-inline: auto;
+}
+.dark .structure-stage {
+  --stage-shadow: rgba(0, 0, 0, 0.35);
+  --el-c: oklch(68% 0.09 42);
+  --el-h: oklch(90% 0.006 80);
+  --el-o: oklch(64% 0.15 22);
+  --el-n: oklch(64% 0.1 252);
+}
+.structure-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  animation: fade-in var(--duration-slow) var(--ease-standard) both;
+}
+.structure-canvas:active {
+  cursor: grabbing;
+}
+/* Held inside the stage on every side: the stage is square on a phone but
+   wider than tall on a desk (its height is capped), and padding in % is a
+   share of the width alone, so a tall drawing (glucose) spilled out below. */
+.structure-flat {
+  position: absolute;
+  inset: 14%;
+  width: auto;
+  height: auto;
+  color: var(--illustration-line);
+  animation: fade-in var(--duration-base) var(--ease-standard) both;
+}
+.structure-flat line {
+  stroke-width: 1.6px;
+}
+.structure-wait {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  border-top-color: var(--illustration-line);
+  animation: busy-turn 900ms linear infinite;
+}
+.structure-stage.structure-foot {
+  aspect-ratio: auto;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.structure-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 8px;
+}
+/* An element is its letter on its own atom, not a dot with a letter after it. */
+.structure-atom {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 var(--hairline) rgb(0 0 0 / 0.16);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: oklch(20% 0.006 90);
+}
+.structure-atom:is([data-el='Br'], [data-el='I']) {
+  color: oklch(99% 0.002 90);
+}
+@media (prefers-reduced-motion: reduce) {
+  .structure-canvas,
+  .structure-flat {
+    animation: none;
+  }
+}
+/* What opens it: the drawing at the top of a substance's page, and its
+   formula. Each is quietly a button, saying so under the pointer. */
+.structure-open {
+  position: relative;
+  display: block;
+  text-decoration: none;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: background-color var(--duration-quick) var(--ease-standard);
+}
+.structure-open:hover {
+  background: var(--surface-muted);
+}
+.structure-open:active .molecule {
+  scale: 0.97;
+}
+.structure-open .molecule {
+  transition: scale var(--duration-quick) var(--ease-out);
+}
+.structure-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--on-accent-subtle);
+  background: var(--accent-subtle);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.formula-open {
+  color: inherit;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  text-align: start;
+  cursor: pointer;
+  border-radius: var(--radius-xs);
+  text-decoration: underline dotted color-mix(in oklch, var(--text-muted) 55%, transparent);
+  text-underline-offset: 3px;
+}
+.formula-open:hover {
+  text-decoration-color: var(--accent);
+}
+
+/* ── a session as a picture to save (pages/Picture.tsx) ──
+   The picture stays in sight while what's on it is chosen: over the choices,
+   which scroll away under it, and beside them on a wide window or a phone
+   held sideways. It's always whole, as large as its room lets it be. */
+.picture-page {
+  --stage: 48dvh;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.picture-both,
+.picture-choices {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.picture-stage {
+  position: sticky;
+  top: var(--page-bar-h, 0px);
+  z-index: 10;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  height: var(--stage);
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 0.25rem var(--gutter) 1rem;
+  border-bottom: var(--hairline) solid var(--border);
+  background: var(--bg);
+}
+/* Nothing passes under the title here: the picture stands right below it. */
+.picture-page > .glass-bar {
+  box-shadow: none;
+  background: var(--bg);
+}
+/* `--tall` is its height as so many times its width; it's as wide as fits at
+   `--most`, the tallest it has been lately. Shorter or taller, its foot eases
+   to where it now ends; what's drawn on it is simply there. */
+.picture-sheet {
+  --w: min(100cqw, 100cqh / var(--most));
+  width: var(--w);
+  height: calc(var(--w) * var(--tall));
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  outline: var(--hairline) solid var(--border);
+  transition:
+    width var(--duration-spring) var(--ease-spring),
+    height var(--duration-spring) var(--ease-spring);
+}
+/* A switch reached with the keyboard is scrolled clear of the picture and the buttons. */
+.picture-choices button {
+  scroll-margin: calc(var(--page-bar-h, 0px) + var(--stage) + 1rem) 0 5rem;
+}
+/* What it's all for, always in reach at the foot of the window. */
+.picture-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  gap: 0.5rem;
+  margin: auto calc(-1 * var(--gutter)) 0;
+  padding: 0.75rem var(--gutter) calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  border-top: var(--hairline) solid var(--border);
+  background: var(--bg);
+}
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 40rem) and (min-width: 40rem) {
+  .picture-page {
+    --stage: 0px;
+  }
+  .picture-both {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 3rem;
+    align-items: start;
+  }
+  .picture-stage {
+    height: calc(100dvh - var(--page-bar-h, 0px));
+    margin: 0;
+    padding: 0.75rem 0 1.5rem;
+    border: 0;
+    background: none;
+  }
+  .picture-sheet {
+    place-self: start;
+  }
+  .picture-bar {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .picture-sheet {
+    transition: none;
+  }
+}
+
+/* ── how to read a structure (pages/Structures.tsx) ──
+   Read like the case reports: one column on the page's own paper, each
+   step under a hairline, drawings in the illustration's clay ink with no
+   card behind them, and the teacher's marks (dots, rings, numbers) in the
+   accent. */
+.guide {
+  --guide-scale: 1;
+  font-size: 15px;
+  line-height: 1.75;
+}
+@media (min-width: 768px) {
+  .guide {
+    --guide-scale: 1.35;
+  }
+}
+.guide p {
+  max-width: 65ch;
+}
+.guide-hero {
+  padding: 4px 0 26px;
+  font-size: 16px;
+}
+.guide-step {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 0 28px;
+  border-top: var(--hairline) solid var(--border);
+}
+.guide-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.guide-number {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--accent-ink);
+}
+.guide-figure {
+  margin: 4px 0;
+}
+.guide-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px 20px;
+}
+.guide-pane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.guide-pane-art {
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+}
+.guide-mol {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  color: var(--illustration-line);
+}
+.guide-mol svg {
+  width: 100%;
+  height: 100%;
+}
+.guide-mol line {
+  stroke-width: 1.6px;
+}
+.mol-marks {
+  color: var(--accent-ink);
+  fill: currentColor;
+}
+.mol-marks text {
+  font-weight: 600;
+}
+.guide-arrow {
+  align-self: center;
+  margin-bottom: 26px;
+  color: var(--text-muted);
+  font-size: 16px;
+}
+.guide-caption {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  text-align: center;
+}
+.guide-note {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.guide-rows {
+  margin-top: 4px;
+}
+.guide-rows li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  font-size: 14px;
+}
+.guide-rows li + li {
+  border-top: var(--hairline) solid var(--border);
+}
+.guide-rows-value {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.guide-valence {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  color: var(--illustration-line);
+}
+.guide-valence line {
+  stroke: currentColor;
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+}
+.guide-valence text {
+  fill: currentColor;
+  font-size: 14px;
+  font-family: var(--font-sans);
+}
+.guide-atoms.structure-stage {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 14px 6px;
+}
+.guide-atoms li {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 56px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.guide-atoms .structure-atom {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+}
+.guide-formula {
+  display: flex;
+  justify-content: center;
+  gap: 6px 22px;
+  flex-wrap: wrap;
+  padding: 6px 0 2px;
+}
+.guide-formula-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.guide-formula-el {
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 500;
+  color: var(--illustration-line);
+}
+.guide-formula-el sub {
+  font-size: 0.55em;
+}
+.guide-formula-says {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.guide-try {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.guide-caffeine-wait {
+  display: block;
+  width: 220px;
+  aspect-ratio: 1;
+}
+.guide-read {
+  list-style: none;
+  padding: 0;
+}
+.guide-read-step {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  margin-inline: -12px;
+  box-sizing: content-box;
+  max-width: 100%;
+  border-radius: var(--radius-md);
+  text-align: start;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  transition:
+    background-color var(--duration-quick) var(--ease-standard),
+    color var(--duration-quick) var(--ease-standard);
+}
+.guide-read-step:hover {
+  background: var(--surface-hover);
+}
+.guide-read-step.is-on {
+  color: var(--text);
+  background: color-mix(in oklch, var(--accent-ink) 7%, transparent);
+}
+.guide-read-n {
+  flex: none;
+  min-width: 1rem;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-ink);
+}
+.guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: flex-start;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+.guide-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guide-sum li {
+  padding: 8px 0;
+  font-size: 15px;
+}
+.guide-sum li + li {
+  border-top: var(--hairline) solid var(--border);
+}
+/* On a structure's page, under the drawing: a quiet way in, as the
+   substance page's own "see the mixing risks" link is. */
+.guide-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+.guide-open:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guide-wait {
+  display: block;
+  width: 200px;
+  aspect-ratio: 1;
+}
+.guide-parts li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+}
+.guide-parts li + li {
+  border-top: var(--hairline) solid var(--border);
+}
+.guide-part-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(108px * var(--guide-scale, 1));
+}
+.guide-words div {
+  padding: 10px 0;
+}
+.guide-words div + div {
+  border-top: var(--hairline) solid var(--border);
+}
+.guide-words dt {
+  font-weight: 600;
+  font-size: 15px;
+}
+.guide-words dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+/* Reading a step: the rest of the drawing steps back so the marked part reads. */
+.guide-dim svg > g:not(.mol-marks) {
+  opacity: 0.38;
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+
+/* A substance's warnings (pages/Substance.tsx): one sheet of pale pink paper
+   in broad slanted bands, with a coral bar down its side, each warning a
+   paragraph on it in a brown that reads as care rather than alarm. Flat: no
+   outline, no shadow. --sheet sets the colour where a sheet needs its own
+   (the dose ruler's Extreme warning). */
+.advisories {
+  --sheet-tone: var(--sheet, var(--sheet-coral));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  /* The bar is a plain upright strip: the left corners stay square. */
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-inline-start: 4px solid var(--sheet-tone);
+  background:
+    repeating-linear-gradient(
+      45deg,
+      color-mix(in oklch, var(--sheet-tone) 5%, transparent) 0 10px,
+      transparent 10px 20px
+    ),
+    color-mix(in oklch, var(--sheet-tone) 9%, var(--bg));
+}
+.advisory-text {
+  font-size: 14px;
+  line-height: 23px;
+  color: color-mix(in oklch, var(--warning) 50%, var(--text));
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+/* Set justified, as a printed notice is, once a line is long enough that
+   the gaps between words stay even. */
+@media (min-width: 640px) {
+  .advisory-text {
+    text-align: justify;
+    hyphens: auto;
+  }
+}
+/* Chinese sets flush at any width: it has no word gaps to stretch, so
+   justification stays even on a phone, and a wrap that balances the lines
+   instead leaves a band of empty paper down the right of a long passage. */
+:where(:root:lang(zh-Hans), :root:lang(zh-Hant), :root:lang(zh-Hant-HK)) .advisory-text {
+  text-align: justify;
+  text-wrap: wrap;
+}
+.advisory-meta {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.advisory-meta .cite {
+  margin: 0;
+}
+.advisory-report {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  font-size: 13px;
+  font-weight: 500;
+  color: color-mix(in oklch, var(--warning) 70%, var(--text));
+  text-decoration: none;
+}
+:where(:root:not([data-input='touch'])) .advisory-report:hover {
+  text-decoration: underline;
+}
+/* On the warm sheet the source takes the sheet's brown. */
+.advisory-meta .cite {
+  color: color-mix(in oklch, var(--warning) 35%, var(--text-muted));
+}
+.advisory-meta a.cite-pill {
+  color: color-mix(in oklch, var(--warning) 50%, var(--text));
+}
+.advisory-meta .cite-arrow {
+  color: inherit;
+}
+
+/* Posts cut out of screenshots (components/OpioidWarning.tsx): dark ink on
+   nothing, so each takes the page's paper and turns light with the theme. */
+.advisory-posts {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.advisory-posts li {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.advisory-posts img {
+  display: block;
+  width: 300px;
+  max-width: 100%;
+  height: auto;
+}
+.dark .advisory-posts img {
+  filter: invert(1);
+}
+.advisory-posts p,
+.advisory-posts-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: color-mix(in oklch, var(--warning) 35%, var(--text-muted));
+}
+
+/* Why a pair is dangerous (components/WhyPair.tsx): a quiet line under the
+   pair that opens the warnings' warm sheet, each part of the mechanism a
+   paragraph with its own small heading. */
+.why-pair {
+  margin-top: 8px;
+}
+.why-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 500;
+  color: color-mix(in oklch, var(--warning) 60%, var(--text));
+  text-align: start;
+}
+.why-toggle .chev {
+  color: color-mix(in oklch, var(--warning) 45%, var(--text-muted));
+}
+:where(:root:not([data-input='touch'])) .why-toggle:hover .why-title {
+  text-decoration: underline;
+}
+.why-sheet {
+  margin-top: 8px;
+  gap: 12px;
+}
+.advisory-label {
+  margin: 0 0 3px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: color-mix(in oklch, var(--warning) 70%, var(--text));
+}
+.why-meta {
+  margin-top: 2px;
+}
+
+/* The metabolic-enzyme (CYP450) layer (components/Enzymes.tsx): a quiet
+   block under a pair on the mix checker, and on a substance's own page. It
+   is neutral, not warning-coloured, because it often sits under a low-risk
+   verdict and is a footnote to the real answer. */
+.enz-note,
+.enz-facts {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.enz-label {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+.enz-text {
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.enz-fact {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 3px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.enz-fact-label {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+/* A mix verdict's colour, the dose levels' own set: one per verdict, so a
+   substance's page and the mix checker speak in the same colours. */
+.mix-dangerous { --mx: var(--tier-extreme); }
+.mix-unsafe { --mx: var(--tier-heavy); }
+.mix-caution { --mx: var(--tier-strong); }
+.mix-synergy { --mx: var(--tier-common); }
+.mix-low { --mx: var(--tier-light); }
+.mix-unknown { --mx: var(--tier-threshold); }
+
+/* The substances drawn, each pair bonded in its verdict's colour. */
+.mixbond {
+  position: relative;
+  height: 112px;
+}
+.mixbond > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mixbond-line {
+  stroke: var(--mx);
+  stroke-width: 3;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.mixbond-line.mix-synergy, .mixbond-line.mix-low { stroke-width: 2; }
+.mixbond-line.mix-unknown { stroke-width: 2; stroke-dasharray: 2 6; }
+.mixbond-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 104px;
+  transform: translate(-50%, -50%);
+}
+.mixbond-node .molecule { width: 56px; height: 56px; }
+.mixbond-name {
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.mixbond-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -135%);
+  font-size: 22px;
+  line-height: 1;
+  color: var(--mx);
+}
+.mixhero { text-align: center; }
+.mixhero-word {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+.mixhero-lead { font-size: 13px; color: var(--text-muted); }
+.mixhero-verdict { font-size: 26px; line-height: 1.2; color: var(--mx); }
+.mixpairs { display: grid; gap: 14px; margin-top: 22px; }
+.mixpair {
+  padding: 10px 12px 12px 14px;
+  border-inline-start: 3px solid var(--mx);
+  background: color-mix(in oklab, var(--mx) 7%, transparent);
+}
+.mixpair.mix-unknown {
+  border-image: repeating-linear-gradient(135deg, var(--mx) 0 1.5px, transparent 1.5px 3px) 1;
+}
+.mixpair-word { color: var(--mx); }
+
+/* A substance's mixes as tiles, a verdict to a block. */
+.mixt-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.mixt-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--mx);
+}
+.mix-unknown .mixt-key {
+  background: repeating-linear-gradient(135deg, var(--mx) 0 1.5px, transparent 1.5px 3px);
+  box-shadow: inset 0 0 0 1px var(--mx);
+}
+.mixt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.mixt-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 100%;
+  min-height: 78px;
+  padding: 8px 6px;
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--mx) 11%, transparent);
+  color: var(--text);
+  text-decoration: none;
+  text-align: center;
+}
+.mix-unknown .mixt-tile {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mx) 40%, transparent);
+}
+.mixt-art { display: flex; height: 40px; align-items: center; }
+.mixt-count { font-weight: 400; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.mixt-says { font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.mixt-name {
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.mixt-ai {
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 7px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* A substance's CAS number under its formula (pages/Substance.tsx): plain
+   small text, tap to copy, marked only by the same faint dotted line. */
+.cas-copy {
+  color: inherit;
+  font: inherit;
+  cursor: copy;
+  border-radius: var(--radius-xs);
+  text-decoration: underline dotted color-mix(in oklch, var(--text-muted) 40%, transparent);
+  text-underline-offset: 3px;
+}
+.cas-copy:hover {
+  text-decoration-color: var(--accent);
+}

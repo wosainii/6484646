@@ -1,0 +1,261 @@
+import { useCallback, useSyncExternalStore } from 'react';
+import { kv } from './kv';
+import { laterThan } from './later';
+
+/* Small things remembered on this device: saved substances, the ones looked
+   at lately, and a theme chosen over the system's. Only the saved list ever
+   leaves it, with an account, encrypted (lib/account.ts). Every read and
+   write survives storage being unavailable. */
+
+const SAVED = 'journal.saved.v2';
+const SAVED_LOG = 'journal.saved.log.v1';
+const RECENT = 'journal.recent.v2';
+const THEME = 'journal.theme.v2';
+
+function read<T>(key: string, fallback: T): T {
+  try {
+    const raw = key === THEME ? localStorage.getItem(key) : kv.get(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/* A line of storage that every component sees change at once, whichever tab
+   changes it. A change is made from `now`, what is stored at that moment, and
+   never from what this page read before: another tab may have written since.
+   Where storage is off or full, what this page has stands instead. `before`
+   is the line it was kept in once, which `parse` may still read. */
+export function line<T>(key: string, parse: () => T, before?: string) {
+  let value = parse();
+  /** Whether what this page last wrote got in. */
+  let held = true;
+  const subs = new Set<() => void>();
+  const heard = () => {
+    value = parse();
+    held = true;
+    subs.forEach((f) => f());
+  };
+  kv.on(key, heard);
+  if (before) kv.on(before, heard);
+  return {
+    get: () => value,
+    now: () => (held ? parse() : value),
+    set(next: T) {
+      value = next;
+      // Nothing in it is no line.
+      const text = next === null || (Array.isArray(next) && !next.length) ? null : JSON.stringify(next);
+      kv.set(key, text);
+      held = kv.get(key) === text;
+      subs.forEach((f) => f());
+    },
+    subscribe(f: () => void) {
+      subs.add(f);
+      return () => {
+        subs.delete(f);
+      };
+    },
+  };
+}
+
+const recent = line(RECENT, () => read<string[]>(RECENT, []));
+
+/* Saved substances, as each one's last save or unsave and when, so the
+   lists on two devices merge: the later of the two wins, for each one. The
+   list is the ones saved, newest first. */
+
+export type SavedLog = Record<string, { on: boolean; at: number }>;
+
+function firstLog(): SavedLog {
+  const log = read<SavedLog | null>(SAVED_LOG, null);
+  if (log && typeof log === 'object') return log;
+  // From the plain list kept before: in its order, older than any change.
+  const ids = read<string[]>(SAVED, []);
+  return Object.fromEntries(ids.map((id, i) => [id, { on: true, at: ids.length - i }]));
+}
+
+const listOf = (log: SavedLog) =>
+  Object.entries(log)
+    .filter(([, e]) => e.on)
+    .sort((a, b) => b[1].at - a[1].at)
+    .map(([id]) => id);
+
+const saved = line(SAVED_LOG, firstLog, SAVED);
+let savedIds = listOf(saved.get());
+// The first to hear of a change, so the list is right for all who hear after.
+saved.subscribe(() => {
+  savedIds = listOf(saved.get());
+});
+const savedLocalSubs = new Set<() => void>();
+
+function setSaved(next: SavedLog, merged = false) {
+  saved.set(next);
+  if (!merged) savedLocalSubs.forEach((f) => f());
+}
+
+export const getSavedLog = saved.get;
+export const applySavedLog = (next: SavedLog) => setSaved(next, true);
+export function onSavedChange(f: () => void): () => void {
+  savedLocalSubs.add(f);
+  return () => {
+    savedLocalSubs.delete(f);
+  };
+}
+
+/** Two devices' saved lists as one: for each substance, the later change
+ *  (the account's on a tie). */
+export function mergeSaved(local: SavedLog, remote: SavedLog): SavedLog {
+  const out: SavedLog = { ...remote };
+  for (const [id, e] of Object.entries(local)) if (!out[id] || e.at > out[id].at) out[id] = e;
+  return out;
+}
+
+export function useSaved() {
+  const ids = useSyncExternalStore(saved.subscribe, () => savedIds);
+  const toggle = useCallback((id: string) => {
+    // On or off is of what was on the screen; the rest is what's stored now.
+    const on = !savedIds.includes(id);
+    const log = saved.now();
+    setSaved({ ...log, [id]: { on, at: laterThan(log[id]?.at) } });
+  }, []);
+  const clear = useCallback(() => {
+    setSaved(Object.fromEntries(Object.entries(saved.now()).map(([id, e]) => [id, { on: false, at: laterThan(e.at) }])));
+  }, []);
+  return { ids, toggle, clear };
+}
+
+export function useRecent() {
+  const ids = useSyncExternalStore(recent.subscribe, recent.get);
+  return { ids, clear: forgetRecent };
+}
+
+/** The ones looked at lately, newest first. */
+export const getRecent = recent.get;
+export const forgetRecent = () => recent.set([]);
+
+export function pushRecent(id: string) {
+  recent.set([id, ...recent.now().filter((x) => x !== id)].slice(0, 8));
+}
+
+export type Theme = 'light' | 'dark';
+/** What the visitor picked in Settings: a theme, or to follow the system. */
+export type ThemeChoice = Theme | 'system' | 'mono';
+
+function systemTheme(): Theme {
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+/* One theme for the whole page, whichever control changes it. */
+const themeSubs = new Set<() => void>();
+let chosen: ThemeChoice = read<ThemeChoice | null>(THEME, null) ?? 'system';
+const resolve = (c: ThemeChoice): Theme => (c === 'system' ? systemTheme() : c === 'mono' ? 'light' : c);
+let current: Theme = resolve(chosen);
+const snapshot = () => `${chosen}|${current}`;
+let snap = snapshot();
+
+function applyTheme() {
+  current = resolve(chosen);
+  const root = document.documentElement;
+  root.classList.toggle('dark', current === 'dark');
+  // Black and white is the light theme drawn in grey (html.mono, index.css).
+  root.classList.toggle('mono', chosen === 'mono');
+  root.dataset.theme = current;
+  root.style.colorScheme = current;
+  snap = snapshot();
+  themeSubs.forEach((f) => f());
+}
+applyTheme();
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+function subscribeTheme(f: () => void) {
+  themeSubs.add(f);
+  return () => {
+    themeSubs.delete(f);
+  };
+}
+
+export function useTheme() {
+  const s = useSyncExternalStore(subscribeTheme, () => snap);
+  const [choice, theme] = s.split('|') as [ThemeChoice, Theme];
+  const setChoice = useCallback((next: ThemeChoice) => {
+    chosen = next;
+    // Outside the lock, being needed before its code is typed (lib/kv.ts).
+    try {
+      localStorage.setItem(THEME, JSON.stringify(next === 'system' ? null : next));
+    } catch {
+      /* private mode, or full: keep going without it */
+    }
+    applyTheme();
+  }, []);
+  return { theme, choice, setChoice };
+}
+
+/* Body weight, for reading a dose per kilogram (or a per-kilogram dose as an
+   amount) and for estimating blood alcohol. As hrt.mahiro.uk keeps it: one
+   number, in kg, 20 to 400, with the unit it's shown in. `kg: null` is a
+   weight taken away, kept with when, so it's taken away on every device. */
+
+const WEIGHT = 'journal.weight.v1';
+export const WEIGHT_KG_MIN = 20;
+export const WEIGHT_KG_MAX = 400;
+export const KG_PER_LB = 0.45359237;
+
+export interface BodyWeight {
+  kg: number | null;
+  unit: 'kg' | 'lb';
+  at: number;
+}
+
+function readWeight(): BodyWeight | null {
+  const w = read<BodyWeight | null>(WEIGHT, null);
+  if (!w || typeof w !== 'object' || typeof w.at !== 'number') return null;
+  const kg = typeof w.kg === 'number' && w.kg >= WEIGHT_KG_MIN && w.kg <= WEIGHT_KG_MAX ? w.kg : null;
+  return { kg, unit: w.unit === 'lb' ? 'lb' : 'kg', at: w.at };
+}
+
+const weight = line(WEIGHT, readWeight);
+const weightLocalSubs = new Set<() => void>();
+
+function setWeightValue(next: BodyWeight | null, merged = false) {
+  weight.set(next);
+  if (!merged) weightLocalSubs.forEach((f) => f());
+}
+
+export const getWeight = weight.get;
+export const applyWeight = (next: BodyWeight | null) => setWeightValue(next, true);
+export function onWeightChange(f: () => void): () => void {
+  weightLocalSubs.add(f);
+  return () => {
+    weightLocalSubs.delete(f);
+  };
+}
+
+/** Two devices' weights: the one set last. */
+export function mergeWeight(local: BodyWeight | null | undefined, remote: BodyWeight | null | undefined): BodyWeight | null {
+  if (!local) return remote ?? null;
+  if (!remote) return local;
+  return local.at > remote.at ? local : remote;
+}
+
+/** The weight in kg, or null when it isn't set. */
+export function useWeight() {
+  const w = useSyncExternalStore(weight.subscribe, weight.get);
+  const save = useCallback((kg: number, unit: 'kg' | 'lb') => setWeightValue({ kg, unit, at: laterThan(weight.now()?.at) }), []);
+  const clear = useCallback(() => {
+    const was = weight.now();
+    setWeightValue({ kg: null, unit: was?.unit ?? 'kg', at: laterThan(was?.at) });
+  }, []);
+  return { kg: w?.kg ?? null, unit: w?.unit ?? 'kg', save, clear };
+}
+
+/** "62 kg", "137 lb". */
+export function formatWeight(kg: number, unit: 'kg' | 'lb'): string {
+  return unit === 'lb' ? `${Math.round(kg / KG_PER_LB)} lb` : `${Number(kg.toFixed(1))} kg`;
+}
+
+/** Changes only the unit weights are shown in, keeping the weight. */
+export function setWeightUnit(unit: 'kg' | 'lb') {
+  if ((weight.get()?.unit ?? 'kg') === unit) return;
+  const was = weight.now();
+  setWeightValue({ kg: was?.kg ?? null, unit, at: laterThan(was?.at) });
+}
